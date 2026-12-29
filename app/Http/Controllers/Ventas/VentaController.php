@@ -82,6 +82,8 @@ class VentaController extends Controller
                 'error' => 'Venta no encontrada.',
                 'message' => 'La venta con el ID especificado no existe.',
             ], 404);
+        } catch (StockInsuficienteException $e) {
+            throw $e;
         } catch (Throwable $e) {
             return response()->json([
                 'error' => 'Error al actualizar la venta.',

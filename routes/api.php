@@ -6,11 +6,11 @@ use App\Http\Controllers\Categorias\CategoriaController;
 use App\Http\Controllers\Compras\CompraController;
 use App\Http\Controllers\Productos\ProductoController;
 use App\Http\Controllers\Proveedores\ProveedorController;
+use App\Http\Controllers\Usuarios\UsuarioController;
 use App\Http\Controllers\Ventas\VentaController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
-    Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);
 });
 
@@ -60,6 +60,12 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('/{id}', [VentaController::class, 'show']);
             Route::put('/{id}', [VentaController::class, 'update']);
             Route::delete('/{id}', [VentaController::class, 'destroy']);
+        });
+
+        Route::prefix('usuarios')->middleware('can:usuarios.gestionar')->group(function () {
+            Route::get('/', [UsuarioController::class, 'index']);
+            Route::post('/', [UsuarioController::class, 'store']);
+            Route::put('/{id}', [UsuarioController::class, 'update']);
         });
 
         Route::prefix('bot')->group(function () {

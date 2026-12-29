@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Categorias;
 
+use App\Exceptions\CategoriaConProductosException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Categorias\StoreCategoriaRequest;
 use App\Http\Requests\Categorias\UpdateCategoriaRequest;
@@ -95,6 +96,11 @@ class CategoriaController extends Controller
                 'error' => 'Categoría no encontrada.',
                 'message' => 'La categoría con el ID especificado no existe.',
             ], 404);
+        } catch (CategoriaConProductosException $e) {
+            return response()->json([
+                'error' => 'La categoría tiene productos.',
+                'message' => $e->getMessage(),
+            ], 409);
         } catch (Throwable $e) {
             return response()->json([
                 'error' => 'Error al eliminar la categoría.',

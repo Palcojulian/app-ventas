@@ -8,6 +8,7 @@ use App\Models\LogSistema;
 use App\Models\Producto;
 use App\Models\SesionBot;
 use App\Models\User;
+use App\Models\Venta;
 use App\Queries\Clientes\SearchClientes;
 use App\Queries\Productos\SearchProductos;
 use App\Services\Bot\BotContext;
@@ -15,6 +16,7 @@ use App\Services\Bot\BotFlow;
 use App\Services\Bot\ConversationManager;
 use App\Services\Bot\TelegramClient;
 use App\Services\Ventas\VentaService;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -25,6 +27,8 @@ class RegistrarVentaFlow extends BotFlow
     private const METODOS_PAGO = ['efectivo', 'tarjeta', 'transferencia'];
 
     private const ESTADOS = ['completado', 'pendiente'];
+
+    private const HORAS_RECORDAR_CONFIRMACION = 24;
 
     public function __construct(
         TelegramClient $telegram,
@@ -80,9 +84,7 @@ class RegistrarVentaFlow extends BotFlow
 
         if ($sesion === null) {
             if (str_starts_with($accion, 'confirmar:')) {
-                $this->responder($contexto, 'Esta confirmación ya no es válida. La venta no fue registrada.', [
-                    [['text' => '🏠 Menú', 'callback_data' => 'menu:volver']],
-                ]);
+                $this->responderConfirmacionUsada($contexto, Str::after($accion, 'confirmar:'));
 
                 return;
             }
@@ -422,9 +424,7 @@ class RegistrarVentaFlow extends BotFlow
     private function confirmar(BotContext $contexto, SesionBot $sesion, array $datos, ?string $token): void
     {
         if ($token === null || ! $this->conversaciones->consumirConfirmacion($sesion, $token)) {
-            $this->responder($contexto, 'Esta confirmación ya no es válida. La venta no fue registrada.', [
-                [['text' => '🏠 Menú', 'callback_data' => 'menu:volver']],
-            ]);
+            $this->responderConfirmacionUsada($contexto, $token);
 
             return;
         }
@@ -474,12 +474,7 @@ class RegistrarVentaFlow extends BotFlow
             return;
         }
 
-        LogSistema::create([
-            'id_usuario' => $contexto->usuario->id,
-            'accion' => 'venta_registrada_bot',
-            'descripcion' => 'Venta '.$venta->numero_factura.' registrada desde Telegram (external_id '
-                .$contexto->externalId.'). Total: '.$this->dinero($venta->total).'.',
-        ]);
+        $this->registrarConfirmacion($contexto, $venta, $token);
 
         $this->responder(
             $contexto,
@@ -490,6 +485,54 @@ class RegistrarVentaFlow extends BotFlow
             .'Usa /menu para volver al menú principal.',
             MenuFlow::teclado()
         );
+    }
+
+    /**
+     * La venta ya está guardada: un fallo aquí no debe impedir que el usuario reciba la confirmación.
+     */
+    private function registrarConfirmacion(BotContext $contexto, Venta $venta, string $token): void
+    {
+        try {
+            Cache::put(
+                $this->claveConfirmacion($contexto, $token),
+                $venta->numero_factura,
+                now()->addHours(self::HORAS_RECORDAR_CONFIRMACION)
+            );
+
+            LogSistema::create([
+                'id_usuario' => $contexto->usuario->id,
+                'accion' => 'venta_registrada_bot',
+                'descripcion' => 'Venta '.$venta->numero_factura.' registrada desde Telegram (external_id '
+                    .$contexto->externalId.'). Total: '.$this->dinero($venta->total).'.',
+            ]);
+        } catch (Throwable $e) {
+            Log::error('La venta se registró desde Telegram, pero falló su registro posterior.', [
+                'id_venta' => $venta->id,
+                'excepcion' => $e::class,
+                'mensaje' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    private function responderConfirmacionUsada(BotContext $contexto, ?string $token): void
+    {
+        $factura = $token === null ? null : Cache::get($this->claveConfirmacion($contexto, $token));
+
+        $mensaje = is_string($factura)
+            ? '✅ Esta venta ya fue registrada con la factura <b>'.e($factura).'</b>. No hace falta confirmarla de nuevo.'
+            : 'Esta confirmación ya no es válida. Revisa <b>Ventas</b> antes de volver a registrarla.';
+
+        $this->responder($contexto, $mensaje, [
+            [
+                ['text' => '🧾 Ventas', 'callback_data' => 'menu:ventas'],
+                ['text' => '🏠 Menú', 'callback_data' => 'menu:volver'],
+            ],
+        ]);
+    }
+
+    private function claveConfirmacion(BotContext $contexto, string $token): string
+    {
+        return 'bot:venta-confirmada:'.$contexto->canal.':'.$contexto->externalId.':'.$token;
     }
 
     private function cancelar(BotContext $contexto): void

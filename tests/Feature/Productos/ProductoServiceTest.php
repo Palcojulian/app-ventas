@@ -56,3 +56,26 @@ it('lanza una excepción cuando el producto no existe', function () {
     expect(fn () => $this->service->getById(99999))
         ->toThrow(ModelNotFoundException::class);
 });
+
+it('no repite códigos después de eliminar un producto', function () {
+    $categoria = Categoria::factory()->create(['prefijo' => 'PRB']);
+    $datos = ['id_categoria' => $categoria->id, 'precio_venta' => 2.5];
+
+    $primero = $this->service->create([...$datos, 'nombre' => 'Uno']);
+    $this->service->create([...$datos, 'nombre' => 'Dos']);
+    $this->service->delete($primero->id);
+
+    expect($this->service->create([...$datos, 'nombre' => 'Tres'])->codigo)->toBe('PRB-0003');
+});
+
+it('no repite códigos entre categorías antiguas con el mismo prefijo', function () {
+    $categorias = Categoria::factory()->count(2)->create(['prefijo' => 'PRB']);
+
+    $codigos = $categorias->map(fn (Categoria $categoria): string => $this->service->create([
+        'nombre' => 'Producto',
+        'id_categoria' => $categoria->id,
+        'precio_venta' => 2.5,
+    ])->codigo);
+
+    expect($codigos->all())->toBe(['PRB-0001', 'PRB-0002']);
+});

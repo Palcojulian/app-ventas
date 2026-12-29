@@ -22,6 +22,13 @@ El número de factura mantiene el formato `FACT-00000001` y ahora coincide siemp
 - Si el cliente web envía `precio_unitario`, se respeta ese valor. Si deja de enviarlo, se usa el precio de catálogo.
 - El registro en `movimientos_inventario` cambia: `stock_anterior` y `stock_nuevo` ahora reflejan el cambio real.
 
+## `UpdateVentaAction` y `DeleteVentaAction`
+
+Ambas usan `StockVentaService`, que bloquea los productos y registra el movimiento antes de cambiar el stock.
+
+- Completar una venta pendiente valida el stock. Si no alcanza, `PUT /api/v1/ventas/{id}` responde 422 y la venta sigue pendiente.
+- Anular, devolver a pendiente o eliminar una venta completada registra un movimiento `devolucion_venta` (entrada). Antes quedaba como `venta` (salida).
+
 ## `StockInsuficienteException`
 
 `app/Exceptions/StockInsuficienteException.php` guarda el producto, la cantidad solicitada y la disponible. El mensaje es:
@@ -40,7 +47,7 @@ Stock insuficiente para "Gaseosa 1.5L": se solicitan 5 y hay 1 disponibles.
   }
   ```
 
-- `VentaController::store` la vuelve a lanzar antes del `catch (Throwable $e)` genérico, para que no se transforme en un 500.
+- `VentaController::store` y `VentaController::update` la vuelven a lanzar antes del `catch (Throwable $e)` genérico, para que no se transforme en un 500.
 
 ## `StoreVentaRequest`
 
@@ -69,5 +76,4 @@ $usuario->hasAnyRole(['admin', 'vendedor']);
 
 ## Lo que no cambió
 
-- `UpdateVentaAction` y `DeleteVentaAction` siguen sin validar stock y registran el movimiento después de modificarlo. Está anotado en [08 — Pendientes](08-pendientes.md).
 - La autorización de la API sigue siendo la misma: cualquier usuario autenticado puede operar sobre cualquier registro.

@@ -63,11 +63,11 @@ php artisan bot:webhook:set https://tu-dominio/api/webhooks/telegram --drop-pend
 
 ## Vinculación de usuarios
 
-1. El usuario autenticado en el cliente web llama a `POST /api/v1/bot/vinculos` y recibe un código de ocho caracteres, válido por diez minutos.
+1. El usuario entra en **Ver perfil** del cliente web, pulsa **Vincular Telegram** (`POST /api/v1/bot/vinculos`) y recibe un código de ocho caracteres, válido por diez minutos.
 2. Abre el enlace devuelto o envía `/vincular CODIGO` al bot.
 3. El bot valida el código, crea el vínculo y muestra el menú.
 
-Solo pueden vincularse usuarios con rol `admin` o `vendedor`. El contrato completo está en [03 — API de vinculación](03-api-de-vinculacion.md).
+Solo pueden vincularse usuarios con rol `admin` o `vendedor`. Los usuarios y sus roles los gestiona un administrador en la sección **Usuarios** del cliente web. El primer administrador se crea con `php artisan usuarios:crear-admin {email}`. El contrato completo está en [03 — API de vinculación](03-api-de-vinculacion.md).
 
 ## Limpieza de datos
 
@@ -96,5 +96,5 @@ Elimina las actualizaciones con más de siete días (o los indicados), las sesio
 | El bot no responde, pero el webhook devuelve 200 | No hay worker de cola activo | Levantar el servicio `queue` o `php artisan queue:work` |
 | `RuntimeException: El token del bot de Telegram no está configurado` | `TELEGRAM_BOT_TOKEN` vacío | Definir la variable y reconstruir la caché de configuración |
 | `bot:polling` no recibe nada | Hay un webhook activo | Ejecutar `bot:webhook:delete` |
-| El mensaje "Tu usuario no tiene permisos para usar este bot" | El usuario no tiene rol `admin` ni `vendedor` | Asignar el rol en `usuario_rol` |
+| El mensaje "Tu usuario no tiene permisos para usar este bot" | El usuario no tiene rol `admin` ni `vendedor` | Un administrador debe asignarle el rol en la sección **Usuarios** del cliente web |
 | `GET /` devuelve 500 con "No application encryption key has been specified" | `APP_KEY` vacío en `.env` | Ejecutar `php artisan key:generate` |

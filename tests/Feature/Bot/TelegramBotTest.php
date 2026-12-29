@@ -237,7 +237,47 @@ it('no registra la venta dos veces al confirmar dos veces', function () {
     procesarActualizacion(actualizarCallback($confirmar, $this->externalId));
 
     expect(Venta::count())->toBe(1);
-    expect(implode("\n", mensajesEnviados()))->toContain('ya no es válida');
+    expect(collect(mensajesEnviados())->last())
+        ->toContain('ya fue registrada')
+        ->toContain(Venta::sole()->numero_factura);
+});
+
+it('reconoce una venta ya registrada aunque haya otra en curso', function () {
+    vincularBot($this->vendedor, $this->externalId);
+    $cliente = User::factory()->create(['name' => 'Zulema Test']);
+    $producto = Producto::factory()->create(['nombre' => 'Gaseosa Test', 'stock_actual' => 10]);
+
+    $confirmar = prepararVentaBot($cliente, $producto, 2);
+    procesarActualizacion(actualizarCallback($confirmar, $this->externalId));
+    procesarActualizacion(actualizarCallback('menu:venta', $this->externalId));
+    procesarActualizacion(actualizarCallback($confirmar, $this->externalId));
+
+    expect(Venta::count())->toBe(1)
+        ->and(SesionBot::query()->sole()->paso)->toBe('cliente')
+        ->and(collect(mensajesEnviados())->last())->toContain('ya fue registrada');
+});
+
+it('no afirma que la venta falló cuando la confirmación es desconocida', function () {
+    vincularBot($this->vendedor, $this->externalId);
+
+    procesarActualizacion(actualizarCallback('rv:confirmar:desconocido', $this->externalId));
+
+    expect(Venta::count())->toBe(0)
+        ->and(collect(mensajesEnviados())->last())
+        ->toContain('ya no es válida')
+        ->not->toContain('no fue registrada');
+});
+
+it('confirma la venta aunque falle el registro en logs', function () {
+    vincularBot($this->vendedor, $this->externalId);
+    $cliente = User::factory()->create(['name' => 'Zulema Test']);
+    $producto = Producto::factory()->create(['nombre' => 'Gaseosa Test', 'stock_actual' => 10]);
+    LogSistema::creating(fn () => throw new RuntimeException('Fallo simulado'));
+
+    procesarActualizacion(actualizarCallback(prepararVentaBot($cliente, $producto, 2), $this->externalId));
+
+    expect(Venta::count())->toBe(1)
+        ->and(collect(mensajesEnviados())->last())->toContain('Venta registrada');
 });
 
 it('rechaza la venta completada cuando no hay stock suficiente', function () {

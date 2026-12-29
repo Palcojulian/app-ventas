@@ -3,7 +3,6 @@
 namespace App\Providers;
 
 use App\Actions\Auth\LoginUserAction;
-use App\Actions\Auth\RegisterUserAction;
 use App\Actions\Categorias\CreateCategoriaAction;
 use App\Actions\Categorias\DeleteCategoriaAction;
 use App\Actions\Categorias\UpdateCategoriaAction;
@@ -38,7 +37,6 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(AuthService::class, function ($app) {
             return new AuthService(
-                $app->make(RegisterUserAction::class),
                 $app->make(LoginUserAction::class),
             );
         });
@@ -59,6 +57,10 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Gate::define('bot.ver-costos', function (User $user): bool {
+            return $user->hasRole('admin');
+        });
+
+        Gate::define('usuarios.gestionar', function (User $user): bool {
             return $user->hasRole('admin');
         });
 

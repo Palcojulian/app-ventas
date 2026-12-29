@@ -16,7 +16,7 @@ class RoleSeeder extends Seeder
         ];
 
         foreach ($roles as $rol) {
-            Role::create($rol);
+            Role::firstOrCreate(['nombre' => $rol['nombre']], $rol);
         }
     }
 }

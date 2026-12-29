@@ -79,7 +79,7 @@ Al elegir el estado, el bot vuelve a leer los productos del carrito:
 
 Al confirmar:
 
-1. `ConversationManager::consumirConfirmacion` bloquea la fila de la sesión, compara el token con `hash_equals` y la elimina. Si el token no coincide o la sesión ya no está en `confirmacion`, responde "Esta confirmación ya no es válida. La venta no fue registrada." y no crea nada.
+1. `ConversationManager::consumirConfirmacion` bloquea la fila de la sesión, compara el token con `hash_equals` y la elimina. Si el token no coincide o la sesión ya no está en `confirmacion`, no crea nada: si ese token ya produjo una venta (se recuerda 24 horas), responde "Esta venta ya fue registrada" con su factura; si no, avisa de que la confirmación ya no es válida y pide revisar **Ventas**.
 2. Se arma el payload con `id_cliente`, `metodo_pago`, `estado` y `detalles` (`id_producto` y `cantidad`). No se envía `precio_unitario`.
 3. Se valida con las reglas y mensajes de `StoreVentaRequest`.
 4. Se llama a `VentaService::create($payload, $usuario->id)`, que aplica el precio de catálogo y descuenta stock si el estado es `completado`.

@@ -190,8 +190,33 @@ it('descuenta el stock al completar una venta pendiente', function () {
 
     $actualizada = $this->service->update($venta->id, ['estado' => 'completado'], $this->usuario->id);
 
+    $movimiento = MovimientoInventario::query()->sole();
+
     expect($actualizada->estado)->toBe('completado')
-        ->and($producto->fresh()->stock_actual)->toBe(6);
+        ->and($producto->fresh()->stock_actual)->toBe(6)
+        ->and($movimiento->tipo_movimiento)->toBe('venta')
+        ->and($movimiento->stock_anterior)->toBe(10)
+        ->and($movimiento->stock_nuevo)->toBe(6);
+});
+
+it('no completa una venta pendiente sin stock suficiente', function () {
+    $producto = Producto::factory()->create(['stock_actual' => 5]);
+    $venta = Venta::factory()->create([
+        'id_cliente' => $this->cliente->id,
+        'id_usuario' => $this->usuario->id,
+    ]);
+    DetalleVenta::factory()->count(2)->create([
+        'id_venta' => $venta->id,
+        'id_producto' => $producto->id,
+        'cantidad' => 3,
+    ]);
+
+    expect(fn () => $this->service->update($venta->id, ['estado' => 'completado'], $this->usuario->id))
+        ->toThrow(StockInsuficienteException::class);
+
+    expect($venta->fresh()->estado)->toBe('pendiente')
+        ->and($producto->fresh()->stock_actual)->toBe(5)
+        ->and(MovimientoInventario::count())->toBe(0);
 });
 
 it('devuelve el stock al cancelar una venta completada', function () {
@@ -210,8 +235,13 @@ it('devuelve el stock al cancelar una venta completada', function () {
 
     $actualizada = $this->service->update($venta->id, ['estado' => 'cancelado'], $this->usuario->id);
 
+    $movimiento = MovimientoInventario::query()->sole();
+
     expect($actualizada->estado)->toBe('cancelado')
-        ->and($producto->fresh()->stock_actual)->toBe(10);
+        ->and($producto->fresh()->stock_actual)->toBe(10)
+        ->and($movimiento->tipo_movimiento)->toBe('devolucion_venta')
+        ->and($movimiento->stock_anterior)->toBe(6)
+        ->and($movimiento->stock_nuevo)->toBe(10);
 });
 
 it('devuelve el stock al eliminar una venta completada', function () {
@@ -232,5 +262,6 @@ it('devuelve el stock al eliminar una venta completada', function () {
 
     expect(Venta::count())->toBe(0)
         ->and(DetalleVenta::count())->toBe(0)
-        ->and($producto->fresh()->stock_actual)->toBe(10);
+        ->and($producto->fresh()->stock_actual)->toBe(10)
+        ->and(MovimientoInventario::query()->sole()->stock_nuevo)->toBe(10);
 });

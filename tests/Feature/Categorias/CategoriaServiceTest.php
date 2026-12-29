@@ -44,17 +44,17 @@ it('elimina una categoría y dispara el evento', function () {
 
     $this->service->delete($categoria->id);
 
-    expect(Categoria::count())->toBe(0);
+    $this->assertModelMissing($categoria);
 
     Event::assertDispatched(CategoriaEliminadaEvent::class);
 });
 
 it('lista las categorías filtrando por estado', function () {
-    Categoria::factory()->create(['nombre' => 'Activa']);
-    Categoria::factory()->inactiva()->create(['nombre' => 'Inactiva']);
+    $activa = Categoria::factory()->create();
+    $inactiva = Categoria::factory()->inactiva()->create();
 
     $activas = $this->service->getAll('activo');
 
-    expect($activas)->toHaveCount(1)
-        ->and($activas->first()->nombre)->toBe('Activa');
+    expect($activas->contains($activa))->toBeTrue()
+        ->and($activas->contains($inactiva))->toBeFalse();
 });

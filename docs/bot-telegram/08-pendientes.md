@@ -15,8 +15,7 @@ Estas decisiones se tomaron con un valor por defecto para poder avanzar. Convien
 
 | Tema | Descripción |
 |---|---|
-| `UpdateVentaAction` sin validación de stock | Completar una venta pendiente puede dejar el stock en negativo. Como el bot permite crear ventas pendientes sin stock, el riesgo es mayor que antes. |
-| Movimientos de inventario inconsistentes | `UpdateVentaAction`, `DeleteVentaAction` y `CreateCompraAction` registran el movimiento después de modificar el stock, por lo que `stock_anterior` y `stock_nuevo` no reflejan el cambio real. |
+| Movimientos de compras inconsistentes | `CreateCompraAction`, `UpdateCompraAction` y `DeleteCompraAction` registran el movimiento después de modificar el stock, por lo que `stock_anterior` y `stock_nuevo` no reflejan el cambio real. |
 | Código de producto | `CreateProductoAction` genera el código con `count() + 1` por categoría; tras borrar productos puede colisionar con el índice único. |
 | Stock sin trazabilidad | `UpdateProductoAction` permite cambiar `stock_actual` directamente, sin generar un `MovimientoInventario`. |
 | Eliminaciones físicas | No hay borrado lógico. El bot no elimina nada, pero la API sí. |
@@ -30,7 +29,6 @@ Estas decisiones se tomaron con un valor por defecto para poder avanzar. Convien
 | Tarea | Detalle |
 |---|---|
 | Dominio con HTTPS | El webhook de Telegram lo exige. El polling funciona sin dominio, pero no es adecuado para producción. |
-| Pantalla en el cliente web | Falta la pantalla "Vincular Telegram" que consuma `POST /api/v1/bot/vinculos`. El contrato está en [03 — API de vinculación](03-api-de-vinculacion.md). |
 | Scheduler | `bot:limpiar` está programado a diario, pero el contenedor no ejecuta el scheduler. Hace falta `php artisan schedule:work` o un cron. |
 | Pruebas en el proyecto | `vendor/` se instaló con `--no-dev`; hay que instalar las dependencias de desarrollo y contar con `pdo_sqlite` o una base MySQL de pruebas. |
 

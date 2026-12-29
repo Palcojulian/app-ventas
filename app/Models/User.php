@@ -55,6 +55,21 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+    /**
+     * Reemplaza los roles del usuario por los indicados.
+     *
+     * @param  list<string>  $nombres
+     */
+    public function sincronizarRoles(array $nombres): void
+    {
+        $ids = array_map(
+            fn (string $nombre): int => Role::query()->firstOrCreate(['nombre' => $nombre])->id,
+            array_unique($nombres)
+        );
+
+        $this->roles()->sync($ids);
+    }
+
     public function hasRole(string $nombre): bool
     {
         return $this->roles()->where('nombre', $nombre)->exists();

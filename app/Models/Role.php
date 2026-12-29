@@ -10,7 +10,12 @@ class Role extends Model
 {
     use HasFactory;
 
+    /** @var list<string> */
+    public const NOMBRES = ['admin', 'vendedor', 'cliente'];
+
     protected $table = 'roles';
+
+    protected $hidden = ['pivot'];
 
     protected $fillable = [
         'nombre',

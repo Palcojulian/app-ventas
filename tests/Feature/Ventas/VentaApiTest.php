@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\DetalleVenta;
 use App\Models\Producto;
 use App\Models\User;
+use App\Models\Venta;
 use Laravel\Sanctum\Sanctum;
 
 it('crea una venta sin enviar precio unitario usando el precio del producto', function () {
@@ -41,6 +43,24 @@ it('responde 422 cuando no hay stock suficiente', function () {
         ->assertJsonPath('error', 'stock_insuficiente');
 
     expect($producto->fresh()->stock_actual)->toBe(1);
+});
+
+it('responde 422 al completar una venta pendiente sin stock suficiente', function () {
+    Sanctum::actingAs(User::factory()->create());
+
+    $producto = Producto::factory()->create(['stock_actual' => 1]);
+    $venta = Venta::factory()->create();
+    DetalleVenta::factory()->create([
+        'id_venta' => $venta->id,
+        'id_producto' => $producto->id,
+        'cantidad' => 5,
+    ]);
+
+    $this->putJson('/api/v1/ventas/'.$venta->id, ['estado' => 'completado'])
+        ->assertUnprocessable()
+        ->assertJsonPath('error', 'stock_insuficiente');
+
+    expect($venta->fresh()->estado)->toBe('pendiente');
 });
 
 it('exige autenticación para crear una venta', function () {
