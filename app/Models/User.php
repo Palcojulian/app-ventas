@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -46,5 +47,24 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(Role::class, 'usuario_rol', 'id_usuario', 'id_rol')
+            ->withTimestamps();
+    }
+
+    public function hasRole(string $nombre): bool
+    {
+        return $this->roles()->where('nombre', $nombre)->exists();
+    }
+
+    /**
+     * @param  list<string>  $nombres
+     */
+    public function hasAnyRole(array $nombres): bool
+    {
+        return $this->roles()->whereIn('nombre', $nombres)->exists();
     }
 }

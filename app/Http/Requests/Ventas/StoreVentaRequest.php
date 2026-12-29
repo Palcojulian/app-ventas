@@ -24,7 +24,7 @@ class StoreVentaRequest extends FormRequest
             'detalles' => 'required|array|min:1',
             'detalles.*.id_producto' => 'required|exists:productos,id',
             'detalles.*.cantidad' => 'required|integer|min:1',
-            'detalles.*.precio_unitario' => 'required|numeric|min:0',
+            'detalles.*.precio_unitario' => 'nullable|numeric|min:0',
         ];
     }
 
@@ -49,7 +49,6 @@ class StoreVentaRequest extends FormRequest
             'detalles.*.cantidad.required' => 'La cantidad es obligatoria.',
             'detalles.*.cantidad.integer' => 'La cantidad debe ser un número entero.',
             'detalles.*.cantidad.min' => 'La cantidad debe ser al menos 1.',
-            'detalles.*.precio_unitario.required' => 'El precio unitario es obligatorio.',
             'detalles.*.precio_unitario.numeric' => 'El precio unitario debe ser un número.',
             'detalles.*.precio_unitario.min' => 'El precio unitario no puede ser negativo.',
         ];

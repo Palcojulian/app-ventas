@@ -2,63 +2,68 @@
 
 namespace App\Actions\Ventas;
 
+use App\Exceptions\StockInsuficienteException;
 use App\Models\DetalleVenta;
 use App\Models\Producto;
 use App\Models\Venta;
 use App\Services\Inventario\MovimientoInventarioService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class CreateVentaAction
 {
+    public function __construct(
+        private MovimientoInventarioService $movimientoInventarioService
+    ) {}
+
     public function handle(array $data, int $idUsuario): Venta
     {
-        $movimientoInventarioService = new MovimientoInventarioService;
-
-        return DB::transaction(function () use ($data, $idUsuario, $movimientoInventarioService) {
-            $subtotal = 0;
+        return DB::transaction(function () use ($data, $idUsuario) {
+            $estado = $data['estado'] ?? 'pendiente';
             $impuestos = $data['impuestos'] ?? 0;
             $descuento = $data['descuento'] ?? 0;
 
-            foreach ($data['detalles'] as $detalle) {
-                $subtotal += $detalle['cantidad'] * $detalle['precio_unitario'];
-            }
-
-            $total = $subtotal + $impuestos - $descuento;
-
-            $numeroFactura = $this->generarNumeroFactura();
+            $lineas = $this->prepararLineas($data['detalles'], $estado);
+            $subtotal = array_sum(array_map(
+                fn (array $linea): float => $linea['cantidad'] * $linea['precio_unitario'],
+                $lineas
+            ));
 
             $venta = Venta::create([
-                'numero_factura' => $numeroFactura,
+                'numero_factura' => 'TMP-'.Str::uuid()->toString(),
                 'id_cliente' => $data['id_cliente'],
                 'subtotal' => $subtotal,
                 'impuestos' => $impuestos,
                 'descuento' => $descuento,
-                'total' => $total,
+                'total' => $subtotal + $impuestos - $descuento,
                 'metodo_pago' => $data['metodo_pago'] ?? null,
-                'estado' => $data['estado'] ?? 'pendiente',
+                'estado' => $estado,
                 'id_usuario' => $idUsuario,
             ]);
 
-            foreach ($data['detalles'] as $detalle) {
+            $venta->update([
+                'numero_factura' => 'FACT-'.str_pad((string) $venta->id, 8, '0', STR_PAD_LEFT),
+            ]);
+
+            foreach ($lineas as $linea) {
                 DetalleVenta::create([
                     'id_venta' => $venta->id,
-                    'id_producto' => $detalle['id_producto'],
-                    'cantidad' => $detalle['cantidad'],
-                    'precio_unitario' => $detalle['precio_unitario'],
-                    'total' => $detalle['cantidad'] * $detalle['precio_unitario'],
+                    'id_producto' => $linea['producto']->id,
+                    'cantidad' => $linea['cantidad'],
+                    'precio_unitario' => $linea['precio_unitario'],
+                    'total' => $linea['cantidad'] * $linea['precio_unitario'],
                 ]);
 
-                if (($data['estado'] ?? 'pendiente') === 'completado') {
-                    $producto = Producto::find($detalle['id_producto']);
-                    $producto->decrement('stock_actual', $detalle['cantidad']);
-
-                    $movimientoInventarioService->registrarMovimiento(
-                        $detalle['id_producto'],
+                if ($estado === 'completado') {
+                    $this->movimientoInventarioService->registrarMovimiento(
+                        $linea['producto']->id,
                         'venta',
-                        $detalle['cantidad'],
+                        $linea['cantidad'],
                         $idUsuario,
                         'Salida inventario por venta #'.$venta->numero_factura
                     );
+
+                    $linea['producto']->decrement('stock_actual', $linea['cantidad']);
                 }
             }
 
@@ -66,11 +71,54 @@ class CreateVentaAction
         });
     }
 
-    private function generarNumeroFactura(): string
+    /**
+     * Resuelve los productos bloqueando sus filas y valida el stock requerido por la venta.
+     *
+     * @param  array<int, array<string, mixed>>  $detalles
+     * @return array<int, array{producto: Producto, cantidad: int, precio_unitario: float}>
+     */
+    private function prepararLineas(array $detalles, string $estado): array
     {
-        $ultimaVenta = Venta::orderBy('id', 'desc')->first();
-        $numero = $ultimaVenta ? $ultimaVenta->id + 1 : 1;
+        $cantidadesPorProducto = [];
+        $idsProducto = [];
 
-        return 'FACT-'.str_pad((string) $numero, 8, '0', STR_PAD_LEFT);
+        foreach ($detalles as $detalle) {
+            $idProducto = (int) $detalle['id_producto'];
+            $idsProducto[$idProducto] = true;
+            $cantidadesPorProducto[$idProducto] = ($cantidadesPorProducto[$idProducto] ?? 0) + (int) $detalle['cantidad'];
+        }
+
+        ksort($idsProducto);
+        $productos = [];
+
+        foreach (array_keys($idsProducto) as $idProducto) {
+            $productos[$idProducto] = Producto::query()->lockForUpdate()->findOrFail($idProducto);
+        }
+
+        $lineas = [];
+
+        foreach ($detalles as $detalle) {
+            $idProducto = (int) $detalle['id_producto'];
+            $producto = $productos[$idProducto];
+            $cantidad = (int) $detalle['cantidad'];
+
+            if ($estado === 'completado' && $producto->stock_actual < $cantidadesPorProducto[$idProducto]) {
+                throw new StockInsuficienteException(
+                    $producto->nombre,
+                    $cantidadesPorProducto[$idProducto],
+                    (int) $producto->stock_actual
+                );
+            }
+
+            $lineas[] = [
+                'producto' => $producto,
+                'cantidad' => $cantidad,
+                'precio_unitario' => isset($detalle['precio_unitario'])
+                    ? (float) $detalle['precio_unitario']
+                    : (float) $producto->precio_venta,
+            ];
+        }
+
+        return $lineas;
     }
 }

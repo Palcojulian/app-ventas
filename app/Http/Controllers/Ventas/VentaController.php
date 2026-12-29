@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Ventas;
 
+use App\Exceptions\StockInsuficienteException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Ventas\StoreVentaRequest;
 use App\Http\Requests\Ventas\UpdateVentaRequest;
@@ -40,6 +41,8 @@ class VentaController extends Controller
             $venta->load(['cliente', 'usuario', 'detalleVentas.producto']);
 
             return response()->json($venta, 201);
+        } catch (StockInsuficienteException $e) {
+            throw $e;
         } catch (Throwable $e) {
             return response()->json([
                 'error' => 'Error al crear la venta.',
@@ -53,7 +56,7 @@ class VentaController extends Controller
         try {
             $venta = $this->ventaService->getById($id);
 
-            return response()->json(["id_venta" => $id, "items_venta" => $venta]);
+            return response()->json(['id_venta' => $id, 'items_venta' => $venta]);
         } catch (ModelNotFoundException $e) {
             return response()->json([
                 'error' => 'Venta no encontrada.',

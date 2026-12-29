@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Bot\BotVinculoController;
 use App\Http\Controllers\Categorias\CategoriaController;
 use App\Http\Controllers\Compras\CompraController;
 use App\Http\Controllers\Productos\ProductoController;
@@ -59,6 +60,12 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('/{id}', [VentaController::class, 'show']);
             Route::put('/{id}', [VentaController::class, 'update']);
             Route::delete('/{id}', [VentaController::class, 'destroy']);
+        });
+
+        Route::prefix('bot')->group(function () {
+            Route::get('/vinculos', [BotVinculoController::class, 'index']);
+            Route::post('/vinculos', [BotVinculoController::class, 'store']);
+            Route::delete('/vinculos/{id}', [BotVinculoController::class, 'destroy']);
         });
 
     });
