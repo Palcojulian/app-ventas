@@ -16,7 +16,7 @@ class LoginUserAction
         }
 
         return [
-            'user' => $user,
+            'user' => $user->load('roles:id,nombre'),
             'token' => $user->createToken('auth-token')->plainTextToken,
         ];
     }

@@ -1,91 +1,72 @@
-# Documentación de `app-ventas`
+# Documentación
 
-Bienvenido a la documentación del proyecto **app-ventas**. Este repositorio implementa una **API REST en Laravel 12** para la gestión integral de un sistema de ventas: productos, categorías, proveedores, clientes, compras, ventas e inventario.
+- [Bot de Telegram](bot-telegram/README.md): consultas y registro de ventas desde Telegram para el personal interno.
+- [Usuarios y roles](#usuarios-y-roles)
+- [Categorías y códigos de producto](#categorías-y-códigos-de-producto)
 
-## 📚 Índice de documentación
+## Usuarios y roles
 
-| # | Documento | Descripción |
-|---|-----------|-------------|
-| 01 | [Arquitectura](./01-arquitectura.md) | Capas del sistema, flujo de petición, stack y principios. |
-| 02 | [Estructura de carpetas](./02-estructura-carpetas.md) | Árbol anotado de `app/`, `database/`, `routes/`, `config/`. |
-| 03 | [Modelos y base de datos](./03-modelos-y-base-de-datos.md) | Diagrama ER y descripción de cada tabla. |
-| 04 | [Autenticación y roles](./04-autenticacion-y-roles.md) | Sanctum, flujo `register` / `login` y tabla `usuario_rol`. |
-| 05 | [Endpoints de la API](./05-endpoints-api.md) | Referencia REST completa (rutas, payloads, respuestas). |
-| 06 | [Convenciones de código](./06-convenciones-de-codigo.md) | Reglas PHP, Laravel 12, Pint, PHPDoc y formato JSON. |
-| 07 | [Cómo crear un nuevo módulo](./07-como-crear-un-nuevo-modulo.md) | Checklist paso a paso con fragmentos copy-paste. |
-| 08 | [Cómo añadir eventos y listeners](./08-como-anadir-eventos-y-listeners.md) | Patrón `app/Events/` y casos de uso. |
-| 09 | [Cómo añadir jobs y queues](./09-como-anadir-jobs-y-queues.md) | `ShouldQueue`, tabla `jobs` ya creada. |
-| 10 | [Cómo añadir policies y gates](./10-como-anadir-policies-y-gates.md) | Autorización por recurso o rol. |
-| 11 | [Testing con Pest](./11-testing-con-pest.md) | Convenciones y plantilla de test. |
-| 12 | [Despliegue y Docker](./12-despliegue-y-docker.md) | `Dockerfile`, `docker-compose.yml` y scripts `composer`. |
+No hay registro público: un administrador crea las cuentas y asigna los roles desde la sección **Usuarios** del cliente web.
 
-## 🧰 Stack del proyecto
+| Rol | Qué permite |
+|---|---|
+| `admin` | Gestionar usuarios y usar el bot, incluido el costo de los productos |
+| `vendedor` | Usar el bot |
+| `cliente` | Nada adicional |
 
-| Componente | Versión |
-|------------|---------|
-| PHP | 8.4 |
-| Laravel | 12 |
-| Sanctum | 4 |
-| Pest | 4 |
-| PHPUnit | 12 |
-| maatwebsite/excel | 3 (importación de productos) |
-| MySQL | 8 (vía Docker) |
-| Vite / Tailwind 4 | disponibles (no usados en la API) |
+Los roles solo limitan la gestión de usuarios y el bot. El resto de la API (ventas, compras, productos, categorías y proveedores) sigue abierto a cualquier usuario autenticado.
 
-## 🧭 Cómo está organizada esta documentación
-
-- Los archivos `01-*` a `05-*` describen **cómo es el proyecto hoy**.
-- Los archivos `06-*` a `12-*` describen **cómo extenderlo** manteniendo el mismo estilo.
-
-Si vas a añadir un nuevo módulo, empieza por **`06-convenciones-de-codigo.md`** y luego sigue **`07-como-crear-un-nuevo-modulo.md`**.
-
-## ⚡ Comandos clave
+### Primer administrador
 
 ```bash
-# Instalar dependencias
-composer install
-npm install
-
-# Entorno de desarrollo (servidor + cola + pail + vite)
-composer dev
-
-# Migrar y sembrar
-php artisan migrate --seed
-
-# Levantar con Docker
-docker compose up -d
-
-# Formatear PHP modificado
-vendor/bin/pint --dirty --format agent
-
-# Ejecutar tests
-composer test
-# o bien
-php artisan test --compact
-
-# Listar rutas
-php artisan route:list
+php artisan usuarios:crear-admin correo@ejemplo.com
 ```
 
-## 📏 Reglas generales extraídas de `AGENTS.md`
+Pide el nombre y la contraseña. Si el correo ya existe, le añade el rol `admin` y conserva su contraseña y sus demás roles.
 
-1. Llaves obligatorias en estructuras de control, incluso para una sola línea.
-2. Constructor con property promotion de PHP 8 (`public function __construct(public Foo $foo) {}`).
-3. Tipos de retorno explícitos en todos los métodos.
-4. Claves de enums en `TitleCase` (`FavoritePerson`, `Monthly`).
-5. Preferir `PHPDoc` sobre comentarios inline.
-6. Usar Eloquent con relaciones tipadas; evitar `DB::` salvo en transacciones.
-7. Eager loading (`->with()`) para evitar N+1.
-8. Usar siempre rutas con nombre y la función `route()`.
-9. Usar `config('x.y')` en lugar de `env()` fuera de archivos de configuración.
-10. En Laravel 12, los middleware se registran en `bootstrap/app.php` (no en `app/Http/Kernel.php`).
-11. Los modelos definen los casts en el método `casts()`, no en la propiedad `$casts`.
-12. Tras modificar PHP, ejecutar `vendor/bin/pint --dirty --format agent`.
-13. No crear scripts de verificación puntuales cuando existan tests que los cubran.
+### API
 
-## 🔗 Recursos externos
+Requiere un token de Sanctum y el rol `admin` (gate `usuarios.gestionar`); sin él responde 403.
 
-- [Documentación oficial de Laravel 12](https://laravel.com/docs/12.x)
-- [Laravel Sanctum](https://laravel.com/docs/12.x/sanctum)
-- [Pest 4](https://pestphp.com/docs)
-- [maatwebsite/excel 3](https://docs.laravel-excel.com/3.1)
+| Método | Ruta | Descripción |
+|---|---|---|
+| `GET` | `/api/v1/usuarios` | Lista los usuarios con sus roles |
+| `POST` | `/api/v1/usuarios` | Crea un usuario |
+| `PUT` | `/api/v1/usuarios/{id}` | Cambia los datos, los roles y, si se envía, la contraseña |
+
+```json
+{
+  "name": "Ana Pérez",
+  "email": "ana@ejemplo.com",
+  "password": "una-clave-segura",
+  "roles": ["vendedor"]
+}
+```
+
+- `password`: de 8 a 72 caracteres. Es obligatoria al crear y opcional al editar.
+- `roles`: al menos uno. La lista enviada reemplaza a la anterior.
+- Cambiar la contraseña cierra las sesiones del usuario. Si un administrador cambia la suya, conserva la sesión que está usando.
+- Un administrador no puede quitarse su propio rol `admin`.
+- Las altas y los cambios se registran en `logs_sistema` (`usuario_creado`, `usuario_actualizado`).
+- No hay ruta para eliminar usuarios, porque se borrarían también sus ventas.
+
+`POST /api/auth/login` y `GET /api/auth/me` devuelven el usuario con sus `roles`.
+
+## Categorías y códigos de producto
+
+Cada producto pertenece a una sola categoría. La migración `2026_12_29_230000_add_categorias_base` crea estas, salvo que ya exista una con el mismo nombre o prefijo:
+
+| Categoría | Prefijo |
+|---|---|
+| Granos y despensa | `DES` |
+| Bebidas | `BEB` |
+| Lácteos | `LAC` |
+| Snacks y dulces | `SNK` |
+| Aseo | `ASE` |
+
+El usuario puede crear otras desde el cliente web.
+
+- **Prefijo:** es único y se guarda en mayúsculas. Un prefijo repetido responde 422. Las categorías antiguas con prefijos repetidos se pueden seguir editando.
+- **Código de producto:** `PREFIJO-0001`. Continúa desde el número más alto que exista con ese prefijo, también al importar desde Excel.
+- **Eliminar:** `DELETE /api/v1/categorias/{id}` responde 409 si la categoría tiene productos. En ese caso se puede desactivar.
+- **Categorías inactivas:** el cliente web no las ofrece al crear productos. La API y la importación sí las aceptan.

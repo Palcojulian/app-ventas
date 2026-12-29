@@ -4,24 +4,31 @@ namespace Database\Factories;
 
 use App\Models\Categoria;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Str;
 
 /**
  * @extends Factory<Categoria>
  */
 class CategoriaFactory extends Factory
 {
-    protected $model = Categoria::class;
-
+    /**
+     * Define the model's default state.
+     *
+     * @return array<string, mixed>
+     */
     public function definition(): array
     {
-        $prefijo = strtoupper(Str::random(3));
-
         return [
-            'nombre' => ucfirst(fake()->unique()->word()),
+            'nombre' => fake()->unique()->words(2, true),
             'descripcion' => fake()->sentence(),
+            'prefijo' => strtoupper(fake()->unique()->lexify('???')),
             'estado' => 'activo',
-            'prefijo' => $prefijo,
         ];
+    }
+
+    public function inactiva(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'estado' => 'inactivo',
+        ]);
     }
 }

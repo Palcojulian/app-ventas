@@ -13,13 +13,20 @@ class StoreCategoriaRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->prefijo)) {
+            $this->merge(['prefijo' => mb_strtoupper(trim($this->prefijo))]);
+        }
+    }
+
     public function rules(): array
     {
         return [
             'nombre' => 'required|string|max:255',
             'descripcion' => 'nullable|string|max:255',
             'estado' => 'nullable|string|in:activo,inactivo',
-            'prefijo' => 'required|string|max:10',
+            'prefijo' => 'required|string|max:10|unique:categorias,prefijo',
         ];
     }
 
@@ -33,6 +40,8 @@ class StoreCategoriaRequest extends FormRequest
             'descripcion.max' => 'El descripción no puede exceder los 255 caracteres.',
             'estado.string' => 'El estado debe ser una cadena de texto.',
             'estado.in' => 'El estado debe ser: activo o inactivo.',
+            'prefijo.required' => 'El prefijo es obligatorio.',
+            'prefijo.unique' => 'Ya existe una categoría con ese prefijo.',
             'prefijo.string' => 'El prefijo debe ser una cadena de texto.',
             'prefijo.max' => 'El prefijo no puede exceder los 10 caracteres.',
         ];

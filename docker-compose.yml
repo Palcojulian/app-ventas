@@ -14,6 +14,18 @@ services:
       mysql:
         condition: service_healthy
 
+  queue:
+    build: .
+    container_name: queue-app-ventas
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - ./:/var/www/html
+    entrypoint: ["php", "artisan", "queue:work", "--tries=3", "--timeout=60", "--sleep=3"]
+    depends_on:
+      - mysql
+      - app
+
   mysql:
     image: mysql:8.0
     container_name: mysql-app-ventas
