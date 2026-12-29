@@ -20,7 +20,7 @@ class AuthController extends Controller
         try {
             $result = $this->authService->login($request->validated());
 
-            if (! $result) {
+            if (!$result) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Credenciales incorrectas.',
@@ -30,10 +30,9 @@ class AuthController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Inicio de sesión exitoso.',
-                'data' => [
-                    'user' => $result['user'],
-                    'token' => $result['token'],
-                ],
+                'token' => $result['token'],
+                'user' => $result['user'],
+                
             ]);
         } catch (Throwable $e) {
             return response()->json([
