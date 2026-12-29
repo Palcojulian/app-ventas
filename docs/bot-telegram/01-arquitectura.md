@@ -89,6 +89,7 @@ Todos extienden `BotFlow`, que aporta `responder()` (envía o edita el mensaje),
 |---|---|---|
 | `bot.vincular` | Roles `admin` y `vendedor` | API de vinculación y cada mensaje del bot |
 | `bot.ver-costos` | Rol `admin` | Detalle de stock |
+| `usuarios.gestionar` | Rol `admin` | [API de usuarios](../README.md#usuarios-y-roles); no la usa el bot |
 
 Están definidos en `AppServiceProvider::boot()` y usan `User::hasRole()` y `User::hasAnyRole()` sobre la relación `roles()`.
 

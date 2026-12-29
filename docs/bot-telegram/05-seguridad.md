@@ -45,6 +45,7 @@ El bot normaliza el código recibido (mayúsculas, sin espacios). Si el chat ya 
 | Control | Detalle |
 |---|---|
 | Roles | Gates `bot.vincular` (`admin`, `vendedor`) y `bot.ver-costos` (`admin`) |
+| Asignación de roles | Solo un administrador, desde la sección **Usuarios** del cliente web. No hay registro público |
 | Alcance | Cada mensaje y cada callback vuelven a verificar identidad y rol |
 | Chat privado | Los grupos y canales se rechazan antes de resolver la identidad |
 | Datos sensibles | El costo de los productos solo se muestra al rol `admin` |
@@ -71,6 +72,6 @@ El bot normaliza el código recibido (mayúsculas, sin espacios). Si el chat ya 
 
 ## Fuera del alcance
 
-- La API REST no tiene políticas de autorización por recurso: cualquier usuario autenticado puede operar sobre cualquier registro. El bot no amplía ese acceso (solo pueden usarlo roles autorizados), pero tampoco lo corrige.
+- Salvo la gestión de usuarios, que exige el rol `admin`, la API REST no tiene políticas de autorización por recurso: cualquier usuario autenticado puede operar sobre cualquier registro. El bot no amplía ese acceso (solo pueden usarlo roles autorizados), pero tampoco lo corrige.
 - No hay cifrado en reposo de `external_id` ni de `username`; son identificadores de Telegram, no credenciales.
 - No hay registro de los mensajes de texto que el usuario envía al bot, solo de las acciones que modifican datos.

@@ -59,12 +59,13 @@ Usaba `first()` con un tipo de retorno `Producto`, lo que provocaba un `TypeErro
 
 ## `User`
 
-Se agregaron tres métodos para poder aplicar roles:
+Métodos para aplicar y asignar roles:
 
 ```php
 $usuario->roles();                       // BelongsToMany con la tabla usuario_rol
 $usuario->hasRole('admin');
 $usuario->hasAnyRole(['admin', 'vendedor']);
+$usuario->sincronizarRoles(['vendedor']); // reemplaza los roles actuales
 ```
 
 ## Otros ajustes
@@ -76,4 +77,4 @@ $usuario->hasAnyRole(['admin', 'vendedor']);
 
 ## Lo que no cambió
 
-- La autorización de la API sigue siendo la misma: cualquier usuario autenticado puede operar sobre cualquier registro.
+- La autorización de ventas, compras, productos, categorías y proveedores sigue siendo la misma: cualquier usuario autenticado puede operar sobre cualquier registro.

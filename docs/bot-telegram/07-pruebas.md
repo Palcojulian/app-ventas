@@ -15,13 +15,16 @@ La suite usa `RefreshDatabase` en `tests/Feature`, por lo que cada prueba corre 
 
 | Directorio | Pruebas | Qué cubre |
 |---|---|---|
-| `tests/Feature/Ventas` | 15 | Creación de ventas pendientes y completadas, precio de catálogo, impuestos y descuento, validación de stock con productos repetidos, numeración de facturas, transiciones de estado, eliminación y respuestas de la API (201, 422, 401) |
+| `tests/Feature/Ventas` | 17 | Creación de ventas pendientes y completadas, precio de catálogo, impuestos y descuento, validación de stock con productos repetidos, numeración de facturas, transiciones de estado, eliminación y respuestas de la API (201, 422, 401) |
 | `tests/Feature/Compras` | 3 | Compra pendiente, compra completada con ingreso de stock y actualización de costo, eliminación |
-| `tests/Feature/Productos` | 5 | Código generado por categoría, actualización parcial, eliminación, consulta por id y 404 |
-| `tests/Feature/Categorias` | 4 | CRUD y despacho de los eventos de categoría, filtro por estado |
-| `tests/Feature/Bot` | 31 | Vinculación, webhook y flujos del bot |
+| `tests/Feature/Productos` | 7 | Código generado por categoría sin repeticiones, actualización parcial, eliminación, consulta por id y 404 |
+| `tests/Feature/Categorias` | 11 | CRUD y eventos, filtro por estado, categorías base, prefijos únicos y rechazo del borrado con productos (409) |
+| `tests/Feature/Usuarios` | 13 | Gestión de usuarios y roles, permisos, contraseñas y sesiones, ausencia de registro público y comando `usuarios:crear-admin` |
+| `tests/Feature/Bot` | 34 | Vinculación, webhook y flujos del bot |
 | Ejemplos de Laravel | 2 | `ExampleTest` de feature y de unit |
-| **Total** | **60** | 177 aserciones |
+| **Total** | **87** | |
+
+Se cuentan las pruebas definidas; las que usan datasets se ejecutan una vez por cada caso.
 
 ### Pruebas del bot
 
@@ -43,4 +46,6 @@ Las pruebas del bot usan `Http::fake()` para interceptar las llamadas a la API d
 
 ## Verificación realizada
 
-La implementación se verificó con una copia de trabajo del proyecto, con las dependencias de desarrollo instaladas, apuntando a una base de datos de pruebas separada (`app_ventas_test`) en MySQL. La base de datos de desarrollo (`app_ventas`) no se modificó. El resultado fue de 60 pruebas y 177 aserciones en verde, y Pint sin cambios pendientes sobre los archivos modificados.
+La implementación inicial del bot se verificó con una copia de trabajo del proyecto, con las dependencias de desarrollo instaladas, apuntando a una base de datos de pruebas separada (`app_ventas_test`) en MySQL. La base de datos de desarrollo (`app_ventas`) no se modificó. El resultado fue de 60 pruebas y 177 aserciones en verde, y Pint sin cambios pendientes sobre los archivos modificados.
+
+Las pruebas añadidas o modificadas después (usuarios, categorías, códigos de producto, stock de ventas pendientes y doble confirmación) **todavía no se han ejecutado con Pest**. Ese comportamiento se comprobó con scripts contra la aplicación real y una base SQLite temporal. Pint tampoco se ha pasado sobre esos cambios.

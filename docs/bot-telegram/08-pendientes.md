@@ -16,10 +16,11 @@ Estas decisiones se tomaron con un valor por defecto para poder avanzar. Convien
 | Tema | Descripción |
 |---|---|
 | Movimientos de compras inconsistentes | `CreateCompraAction`, `UpdateCompraAction` y `DeleteCompraAction` registran el movimiento después de modificar el stock, por lo que `stock_anterior` y `stock_nuevo` no reflejan el cambio real. |
-| Código de producto | `CreateProductoAction` genera el código con `count() + 1` por categoría; tras borrar productos puede colisionar con el índice único. |
 | Stock sin trazabilidad | `UpdateProductoAction` permite cambiar `stock_actual` directamente, sin generar un `MovimientoInventario`. |
 | Eliminaciones físicas | No hay borrado lógico. El bot no elimina nada, pero la API sí. |
-| Autorización de la API | No hay políticas por recurso: cualquier usuario autenticado puede operar sobre cualquier registro. |
+| Autorización de la API | Solo la gestión de usuarios exige un rol (`admin`). En el resto, cualquier usuario autenticado, también con rol `cliente` o sin rol, puede operar sobre cualquier registro. |
+| Baja de usuarios | No se pueden eliminar ni desactivar cuentas. Para cortar el acceso, un administrador puede cambiar la contraseña, lo que cierra las sesiones web; para el bot, quitar los roles `admin` y `vendedor`. |
+| Categorías inactivas | La API y la importación aceptan productos en categorías inactivas; solo las oculta el formulario web. |
 | Regla con error de escritura | `StoreProductoRequest` usa `'codigo' => 'null|string|max:50|unique:productos,codigo'`; debería ser `nullable`. |
 | `APP_KEY` vacío en `.env` | `GET /` y las peticiones con estado fallan con "No application encryption key has been specified". Se resuelve con `php artisan key:generate`. |
 | 401 en la API | Las peticiones no autenticadas sin `Accept: application/json` devuelven 500 ("Route [login] not defined") en lugar de 401. |

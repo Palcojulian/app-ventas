@@ -67,7 +67,7 @@ php artisan bot:webhook:set https://tu-dominio/api/webhooks/telegram --drop-pend
 2. Abre el enlace devuelto o envía `/vincular CODIGO` al bot.
 3. El bot valida el código, crea el vínculo y muestra el menú.
 
-Solo pueden vincularse usuarios con rol `admin` o `vendedor`. Los usuarios y sus roles los gestiona un administrador en la sección **Usuarios** del cliente web. El primer administrador se crea con `php artisan usuarios:crear-admin {email}`. El contrato completo está en [03 — API de vinculación](03-api-de-vinculacion.md).
+Solo pueden vincularse usuarios con rol `admin` o `vendedor`. Los usuarios y sus roles los gestiona un administrador en la sección **Usuarios** del cliente web. El primer administrador se crea con `php artisan usuarios:crear-admin {email}`. Ver [Usuarios y roles](../README.md#usuarios-y-roles). El contrato completo está en [03 — API de vinculación](03-api-de-vinculacion.md).
 
 ## Limpieza de datos
 
@@ -86,6 +86,7 @@ Elimina las actualizaciones con más de siete días (o los indicados), las sesio
 | `bot:webhook:set {url?} {--drop-pending}` | Registra el webhook en Telegram. |
 | `bot:webhook:delete` | Elimina el webhook y habilita el polling. |
 | `bot:limpiar {--dias=7}` | Limpia actualizaciones, sesiones y códigos viejos. |
+| `usuarios:crear-admin {email}` | Crea el primer administrador o da el rol `admin` a un usuario existente. |
 
 ## Problemas frecuentes
 

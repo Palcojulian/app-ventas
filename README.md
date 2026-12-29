@@ -10,6 +10,7 @@
 ## Documentación del proyecto
 
 - [Bot de Telegram](docs/bot-telegram/README.md): consultas y registro de ventas desde Telegram, API de vinculación, seguridad y operación.
+- [Usuarios, roles y categorías](docs/README.md): gestión de usuarios, primer administrador, categorías base y códigos de producto.
 
 ## About Laravel
 

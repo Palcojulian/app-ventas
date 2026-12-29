@@ -13,13 +13,14 @@ El bot permite al personal interno (roles `admin` y `vendedor`) consultar el sto
 
 Los precios de venta siempre salen de `productos.precio_venta`. Cualquier cambio de precio se hace desde el cliente web.
 
-## Puesta en marcha en cinco pasos
+## Puesta en marcha en seis pasos
 
 1. Crear el bot en [BotFather](https://t.me/BotFather) y copiar el token.
 2. Agregar al `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` y `TELEGRAM_BOT_USERNAME`.
 3. Reiniciar el contenedor (`docker compose up -d --build`): aplica las migraciones y levanta el worker de cola.
 4. En desarrollo, ejecutar `php artisan bot:polling`. En producción, con HTTPS público: `php artisan bot:webhook:set https://tu-dominio/api/webhooks/telegram`.
-5. Cada usuario genera su código desde el cliente web (`POST /api/v1/bot/vinculos`) y lo envía al bot con `/vincular CODIGO`.
+5. Crear el primer administrador con `php artisan usuarios:crear-admin {email}`. Desde la sección **Usuarios** del cliente web, asigna el rol `vendedor` a quienes usarán el bot.
+6. Cada usuario genera su código en **Ver perfil** del cliente web (`POST /api/v1/bot/vinculos`) y lo envía al bot con `/vincular CODIGO`.
 
 El detalle está en [Instalación y operación](02-instalacion-y-operacion.md).
 
