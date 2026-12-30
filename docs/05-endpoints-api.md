@@ -181,6 +181,7 @@ Body `POST`:
 }
 ```
 
+- `id_cliente` es opcional: si no se envía, la venta se asigna al cliente por defecto (`system@correo.com`).
 - El `numero_factura` se genera automáticamente (`FACT-00000001`, `FACT-00000002`, …).
 - `subtotal`/`impuestos`/`descuento`/`total` se calculan en el backend.
 

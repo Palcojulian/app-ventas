@@ -1,6 +1,6 @@
 # 04 — Flujos del bot
 
-El bot solo atiende chats privados. Los mensajes de grupos o canales reciben "Este bot solo funciona en un chat privado." y los mensajes sin texto se ignoran. Un chat no vinculado recibe las instrucciones de vinculación y nunca datos del sistema.
+El bot solo atiende chats privados. Los mensajes de grupos o canales reciben "Este bot solo funciona en un chat privado." y las fotos, audios, stickers y demás contenido sin texto reciben un aviso de que solo entiende texto. Un chat no vinculado recibe las instrucciones de vinculación y nunca datos del sistema.
 
 ## Comandos
 
@@ -10,10 +10,30 @@ El bot solo atiende chats privados. Los mensajes de grupos o canales reciben "Es
 | `/start CODIGO` | Código recibido por enlace profundo: intenta vincular el chat. |
 | `/vincular CODIGO` | Valida el código y vincula el chat. |
 | `/menu` | Cierra la operación en curso y muestra el menú principal. |
+| `/stock` | Inicia la búsqueda de productos. |
+| `/venta` | Inicia el registro de una venta. |
+| `/ventas` | Muestra las ventas recientes. |
 | `/cancelar` | Cierra la operación en curso y responde "Operación cancelada." |
 | `/ayuda` | Lista los comandos disponibles. |
 
 Se acepta el sufijo `/comando@nombre_del_bot`. Un comando desconocido devuelve un aviso y el menú.
+
+`/start` solo hace falta la primera vez, porque Telegram lo exige al abrir un bot nuevo.
+
+Los comandos, salvo `/start` y `/vincular`, aparecen en el botón de menú de Telegram, junto al campo de texto. La lista está en `TelegramClient::COMANDOS` y se publica con `setMyCommands` al arrancar `bot:polling` o al ejecutar `bot:webhook:set`.
+
+## Texto libre
+
+Si no hay una búsqueda ni una venta en curso, el bot interpreta el texto como el nombre o código de un producto:
+
+| Texto | Respuesta |
+|---|---|
+| Coincide con un producto | Su detalle, con precio y stock |
+| Coincide con varios | La lista para elegir, hasta 10 |
+| No coincide con ninguno | Lo indica y muestra el menú |
+| Un saludo ("hola", "buenos días"), un número o un solo carácter | El menú |
+
+Con una búsqueda o una venta en curso, el texto es la respuesta a ese paso.
 
 ## Menú principal
 
@@ -34,6 +54,8 @@ Cualquier otro callback `menu:` (por ejemplo `menu:volver`) cierra la sesión y 
 4. Al pulsar un resultado, el bot muestra el detalle: nombre, código, categoría, precio de venta, stock con unidad de medida y stock mínimo. El costo solo aparece para el rol `admin`.
 5. El detalle ofrece "🔍 Buscar otro" (`stock:nueva`) y "🏠 Menú" (`menu:volver`).
 
+Si no hay productos activos registrados, el bot lo avisa al pulsar el botón y no inicia la búsqueda. El registro de venta hace lo mismo.
+
 Si no hay resultados, el bot lo indica y permite buscar de nuevo. Si la sesión expiró, pide volver al menú.
 
 ## Ventas recientes
@@ -50,39 +72,42 @@ La paginación y los filtros editan el mismo mensaje en lugar de enviar uno nuev
 
 El estado se guarda en `bot_sesiones` y se renueva en cada mensaje. La sesión expira a los 15 minutos.
 
+El bot no pregunta el cliente ni el estado:
+
+- **Cliente:** todas las ventas se asignan al cliente por defecto, `systemcliente` (`system@correo.com`).
+- **Estado:** siempre `completado`, así que la venta descuenta stock al confirmarla.
+- **Método de pago:** por ahora solo efectivo. Para habilitar otro, añádelo a `RegistrarVentaFlow::METODOS_PAGO` con el texto de su botón.
+
 ### Pasos
 
 | Paso | Qué espera el bot | Validación | Siguiente |
 |---|---|---|---|
-| `cliente` | Texto: nombre o correo | Mínimo 2 caracteres | Lista de hasta 10 usuarios con botones `rv:cliente:{id}` |
 | `producto` | Texto: nombre o código | Mínimo 2 caracteres | Lista de hasta 10 productos activos con botones `rv:prod:{id}` |
-| `cantidad` | Texto: número entero | Entero entre 1 y 999999 | Vuelve a `producto` con el carrito actualizado |
-| `pago` | Botón: efectivo, tarjeta, transferencia u "otro" | — | `estado`, o `pago_texto` si elige "otro" |
-| `pago_texto` | Texto libre | Entre 2 y 50 caracteres | `estado` |
-| `estado` | Botón: completada o pendiente | — | `confirmacion` |
+| `cantidad` | Texto: número entero | Entero mayor que cero, sin superar el stock disponible | Vuelve a `producto` con el carrito actualizado |
+| `pago` | Botón: efectivo | — | `confirmacion` |
 | `confirmacion` | Botón: confirmar o cancelar | Token de un solo uso | Fin del flujo |
 
 ### Carrito
 
 - Si el producto ya está en el carrito, la cantidad se suma a la existente.
-- Si la cantidad acumulada supera el stock, el bot advierte: "Solo podrás registrar la venta como pendiente."
+- La cantidad acumulada no puede superar el stock: el bot indica cuántas unidades quedan y pide una cantidad menor. Si no queda ninguna, pide otro producto.
 - El teclado del carrito muestra un botón `rv:quitar:{indice}` por producto, "✅ Continuar" (`rv:fin`) si hay productos, y "🏠 Menú".
 - El total del carrito es estimado; el precio definitivo se toma al confirmar.
 
 ### Resumen y confirmación
 
-Al elegir el estado, el bot vuelve a leer los productos del carrito:
+Al elegir el método de pago, el bot vuelve a leer los productos del carrito:
 
 - Actualiza nombre, código y precio con los valores vigentes.
 - Quita los productos que ya no existen o dejaron de estar activos, y lo indica en el resumen.
-- Genera un token de 16 caracteres y muestra el resumen con cliente, método de pago, estado, líneas, total y los botones "✅ Confirmar" (`rv:confirmar:{token}`) y "❌ Cancelar" (`rv:cancelar`).
+- Genera un token de 16 caracteres y muestra el resumen con método de pago, líneas, total y los botones "✅ Confirmar" (`rv:confirmar:{token}`) y "❌ Cancelar" (`rv:cancelar`).
 
 Al confirmar:
 
 1. `ConversationManager::consumirConfirmacion` bloquea la fila de la sesión, compara el token con `hash_equals` y la elimina. Si el token no coincide o la sesión ya no está en `confirmacion`, no crea nada: si ese token ya produjo una venta (se recuerda 24 horas), responde "Esta venta ya fue registrada" con su factura; si no, avisa de que la confirmación ya no es válida y pide revisar **Ventas**.
-2. Se arma el payload con `id_cliente`, `metodo_pago`, `estado` y `detalles` (`id_producto` y `cantidad`). No se envía `precio_unitario`.
+2. Se arma el payload con `metodo_pago`, `estado` y `detalles` (`id_producto` y `cantidad`). No se envían `id_cliente` ni `precio_unitario`.
 3. Se valida con las reglas y mensajes de `StoreVentaRequest`.
-4. Se llama a `VentaService::create($payload, $usuario->id)`, que aplica el precio de catálogo y descuenta stock si el estado es `completado`.
+4. Se llama a `VentaService::create($payload, $usuario->id)`, que asigna el cliente por defecto, aplica el precio de catálogo y descuenta stock.
 5. Si falta stock, el bot muestra el mensaje de `StockInsuficienteException` y devuelve el flujo al carrito. Ante cualquier otro error, registra el fallo en el log y también vuelve al carrito.
 6. Si todo sale bien, registra la acción `venta_registrada_bot` en `logs_sistema` y responde con factura, total y estado.
 
@@ -92,14 +117,11 @@ Los impuestos y el descuento quedan en cero: se ajustan desde el cliente web.
 
 ```json
 {
-  "cliente_id": 12,
-  "cliente_nombre": "Juan Pérez",
   "items": [
     { "id": 5, "codigo": "BEB-0001", "nombre": "Gaseosa 1.5L", "precio": 30, "cantidad": 2 }
   ],
   "producto_id": 5,
   "metodo_pago": "efectivo",
-  "estado": "completado",
   "token": "aB3dEfGhIjKlMnOp"
 }
 ```
@@ -114,9 +136,9 @@ Los impuestos y el descuento quedan en cero: se ajustan desde el cliente web.
 | `menu:volver` | Cierra la sesión y muestra el menú |
 | `stock:p:{id}`, `stock:nueva` | Detalle de producto, nueva búsqueda |
 | `ventas:v:{id}`, `ventas:pag:{n}`, `ventas:f:{estado}`, `ventas:list` | Detalle, paginación, filtro, volver al listado |
-| `rv:cliente:{id}`, `rv:prod:{id}` | Elegir cliente, elegir producto |
+| `rv:prod:{id}` | Elegir producto |
 | `rv:quitar:{indice}`, `rv:fin` | Quitar producto del carrito, continuar al pago |
-| `rv:pago:{metodo}`, `rv:estado:{estado}` | Método de pago, estado de la venta |
+| `rv:pago:{metodo}` | Método de pago |
 | `rv:confirmar:{token}`, `rv:cancelar` | Confirmar o cancelar el registro |
 
 ## Límites de Telegram que se respetan

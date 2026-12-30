@@ -16,7 +16,7 @@ class StoreVentaRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'id_cliente' => 'required|exists:users,id',
+            'id_cliente' => 'nullable|exists:users,id',
             'impuestos' => 'nullable|numeric|min:0',
             'descuento' => 'nullable|numeric|min:0',
             'metodo_pago' => 'nullable|string|max:50',
@@ -31,7 +31,6 @@ class StoreVentaRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'id_cliente.required' => 'El cliente es obligatorio.',
             'id_cliente.exists' => 'El cliente seleccionado no existe.',
             'impuestos.numeric' => 'Los impuestos deben ser un número.',
             'impuestos.min' => 'Los impuestos no pueden ser negativos.',

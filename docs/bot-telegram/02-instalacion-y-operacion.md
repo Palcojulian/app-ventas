@@ -48,6 +48,8 @@ El polling y el webhook son excluyentes: mientras haya un webhook registrado, Te
 php artisan bot:webhook:delete
 ```
 
+Al arrancar en modo continuo publica los comandos en el botón de menú de Telegram.
+
 ## Modo producción: webhook
 
 Requiere un dominio con HTTPS.
@@ -83,7 +85,7 @@ Elimina las actualizaciones con más de siete días (o los indicados), las sesio
 | Comando | Descripción |
 |---|---|
 | `bot:polling` | Obtiene actualizaciones por espera larga y despacha los jobs. |
-| `bot:webhook:set {url?} {--drop-pending}` | Registra el webhook en Telegram. |
+| `bot:webhook:set {url?} {--drop-pending}` | Registra el webhook en Telegram y publica los comandos del bot. |
 | `bot:webhook:delete` | Elimina el webhook y habilita el polling. |
 | `bot:limpiar {--dias=7}` | Limpia actualizaciones, sesiones y códigos viejos. |
 | `usuarios:crear-admin {email}` | Crea el primer administrador o da el rol `admin` a un usuario existente. |

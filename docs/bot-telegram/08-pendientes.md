@@ -37,5 +37,5 @@ Estas decisiones se tomaron con un valor por defecto para poder avanzar. Convien
 
 - Notificaciones salientes: avisar por Telegram cuando se cree una venta o cuando un producto quede por debajo del stock mínimo, usando los eventos de dominio.
 - Importación de productos desde Excel enviando el archivo al bot, reutilizando `ProductoService::importar`.
-- Búsqueda de clientes filtrada por el rol `cliente`, si se decide que solo esos usuarios pueden figurar como clientes.
+- Volver a elegir el cliente de la venta. `SearchClientes` conserva la búsqueda por nombre o correo, ahora sin uso; convendría filtrarla por el rol `cliente`.
 - Paginación en la búsqueda de productos cuando haya más de diez resultados.

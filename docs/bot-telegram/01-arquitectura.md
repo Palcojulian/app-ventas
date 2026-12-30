@@ -45,7 +45,7 @@ Telegram
 | Pieza | Responsabilidad |
 |---|---|
 | `ProcessTelegramUpdate` | Job en cola (`$tries = 5`, `$timeout = 30`). Usa `WithoutOverlapping` con la clave `telegram:{from.id}`, de modo que los mensajes de un mismo chat se procesan en orden. |
-| `TelegramUpdateHandler` | Extrae `message` o `callback_query`; descarta grupos, mensajes sin texto y tipos no soportados; resuelve la identidad; verifica el rol; enruta comandos, texto libre y callbacks. |
+| `TelegramUpdateHandler` | Extrae `message` o `callback_query`; rechaza grupos y contenido que no sea texto; resuelve la identidad; verifica el rol; enruta comandos, texto libre y callbacks. |
 | `IdentityResolver` | Busca el `VinculoBot` por canal y `external_id`, y actualiza `username` y `ultimo_uso_en` con un mínimo de cinco minutos entre escrituras. |
 | `VinculoService` | Genera códigos de vinculación, lista y elimina vínculos, y valida el código recibido desde el chat. |
 | `ConversationManager` | Crea, actualiza, expira y elimina sesiones. `consumirConfirmacion` bloquea la fila de sesión, valida el token y la elimina en una sola transacción. |
@@ -60,7 +60,7 @@ Todos extienden `BotFlow`, que aporta `responder()` (envía o edita el mensaje),
 | `MenuFlow` | `menu:` | Ninguno |
 | `ConsultarStockFlow` | `stock:` | Paso de búsqueda |
 | `ListarVentasFlow` | `ventas:` | Página y filtro de estado |
-| `RegistrarVentaFlow` | `rv:` | Cliente, carrito, método de pago, estado y token de confirmación |
+| `RegistrarVentaFlow` | `rv:` | Carrito, método de pago y token de confirmación |
 
 `FlowRegistry` agrupa los tres flujos con estado y los resuelve por prefijo. El menú se maneja en `TelegramUpdateHandler` porque iniciar un flujo desde el menú y volver a él generaría una dependencia circular.
 

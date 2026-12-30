@@ -25,6 +25,21 @@ it('crea una venta sin enviar precio unitario usando el precio del producto', fu
         ->assertJsonPath('detalle_ventas.0.precio_unitario', 30);
 });
 
+it('asigna el cliente por defecto cuando no se indica ninguno', function () {
+    Sanctum::actingAs(User::factory()->create());
+
+    $producto = Producto::factory()->create(['stock_actual' => 10]);
+
+    $this->postJson('/api/v1/ventas', [
+        'estado' => 'completado',
+        'detalles' => [
+            ['id_producto' => $producto->id, 'cantidad' => 2],
+        ],
+    ])->assertCreated()->assertJsonPath('cliente.email', 'system@correo.com');
+
+    expect(User::query()->where('email', 'system@correo.com')->count())->toBe(1);
+});
+
 it('responde 422 cuando no hay stock suficiente', function () {
     Sanctum::actingAs(User::factory()->create());
 

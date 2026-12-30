@@ -3,12 +3,14 @@
 namespace App\Services\Bot\Flows;
 
 use App\Models\Producto;
+use App\Queries\Productos\ExistenProductosActivos;
 use App\Queries\Productos\GetProductoById;
 use App\Queries\Productos\SearchProductos;
 use App\Services\Bot\BotContext;
 use App\Services\Bot\BotFlow;
 use App\Services\Bot\ConversationManager;
 use App\Services\Bot\TelegramClient;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -20,6 +22,7 @@ class ConsultarStockFlow extends BotFlow
         ConversationManager $conversaciones,
         private SearchProductos $searchProductos,
         private GetProductoById $getProductoById,
+        private ExistenProductosActivos $existenProductosActivos,
     ) {
         parent::__construct($telegram, $conversaciones);
     }
@@ -31,6 +34,13 @@ class ConsultarStockFlow extends BotFlow
 
     public function iniciar(BotContext $contexto): void
     {
+        if (! $this->existenProductosActivos->handle()) {
+            $this->conversaciones->finalizar($contexto->canal, $contexto->externalId);
+            $this->responder($contexto, self::MENSAJE_SIN_PRODUCTOS, [[self::botonMenu()]]);
+
+            return;
+        }
+
         $this->conversaciones->iniciar($contexto->canal, $contexto->externalId, $this->prefijo(), 'buscar');
 
         $this->responder(
@@ -60,13 +70,21 @@ class ConsultarStockFlow extends BotFlow
         if ($productos->isEmpty()) {
             $this->responder(
                 $contexto,
-                'No encontré productos para «'.e($termino).'». Intenta con otro nombre o código.',
-                [self::botonMenu()]
+                $this->mensajeSinResultados($termino),
+                [[self::botonMenu()]]
             );
 
             return;
         }
 
+        $this->mostrarResultados($contexto, $termino, $productos);
+    }
+
+    /**
+     * @param  Collection<int, Producto>  $productos
+     */
+    private function mostrarResultados(BotContext $contexto, string $termino, Collection $productos): void
+    {
         $teclado = $productos->map(fn (Producto $producto): array => [[
             'text' => Str::limit($producto->codigo.' · '.$producto->nombre, 32)
                 .' — '.$this->dinero($producto->precio_venta)
@@ -77,6 +95,33 @@ class ConsultarStockFlow extends BotFlow
         $teclado[] = [self::botonMenu()];
 
         $this->responder($contexto, 'Resultados para <b>'.e($termino).'</b> (máximo 10):', $teclado);
+    }
+
+    /**
+     * Busca un producto sin iniciar una sesión. Devuelve false, sin responder, si no hay coincidencias.
+     */
+    public function buscarDirecto(BotContext $contexto, string $termino): bool
+    {
+        $productos = $this->searchProductos->handle($termino);
+
+        if ($productos->isEmpty()) {
+            return false;
+        }
+
+        if ($productos->count() === 1) {
+            $this->mostrarDetalle($contexto, $productos->first());
+        } else {
+            $this->mostrarResultados($contexto, $termino, $productos);
+        }
+
+        return true;
+    }
+
+    public function mensajeSinResultados(string $termino): string
+    {
+        return $this->existenProductosActivos->handle()
+            ? 'No encontré productos para «'.e(Str::limit($termino, 60)).'». Intenta con otro nombre o código.'
+            : self::MENSAJE_SIN_PRODUCTOS;
     }
 
     public function alRecibirCallback(BotContext $contexto, string $accion): void
@@ -98,11 +143,16 @@ class ConsultarStockFlow extends BotFlow
         try {
             $producto = $this->getProductoById->handle((int) $parametro);
         } catch (ModelNotFoundException) {
-            $this->responder($contexto, 'Ese producto ya no existe.', [self::botonMenu()]);
+            $this->responder($contexto, 'Ese producto ya no existe.', [[self::botonMenu()]]);
 
             return;
         }
 
+        $this->mostrarDetalle($contexto, $producto);
+    }
+
+    private function mostrarDetalle(BotContext $contexto, Producto $producto): void
+    {
         $this->responder($contexto, $this->detalle($producto, $contexto), [
             [
                 ['text' => '🔍 Buscar otro', 'callback_data' => 'stock:nueva'],

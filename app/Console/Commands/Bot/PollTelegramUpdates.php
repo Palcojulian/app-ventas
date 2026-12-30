@@ -31,6 +31,10 @@ class PollTelegramUpdates extends Command
         $timeout = $unaVez ? 0 : max(0, (int) $this->option('timeout'));
         $offset = $this->offsetInicial($actualizaciones);
 
+        if (! $unaVez && ! $telegram->publicarComandos()) {
+            $this->components->warn('No se pudieron publicar los comandos del bot. El polling continúa.');
+        }
+
         do {
             $updates = $telegram->getUpdates($offset, $timeout);
 

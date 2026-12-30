@@ -206,6 +206,7 @@ erDiagram
 - `numero_factura` único, generado por `CreateVentaAction::generarNumeroFactura()` (`FACT-00000001`).
 - Subtotal, impuestos, descuento y total se calculan al crear.
 - `estado` ∈ `pendiente` (default), `completado`, `cancelado`.
+- `id_cliente` es opcional al crear la venta: si no se envía, se asigna `systemcliente` (`system@correo.com`, rol `cliente`), creado por una migración.
 - Cuando `estado = completado` se descuenta stock y se registra movimiento.
 
 ### `compras` y `detalle_compras`

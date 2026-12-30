@@ -7,9 +7,8 @@ use App\Http\Requests\Ventas\StoreVentaRequest;
 use App\Models\LogSistema;
 use App\Models\Producto;
 use App\Models\SesionBot;
-use App\Models\User;
 use App\Models\Venta;
-use App\Queries\Clientes\SearchClientes;
+use App\Queries\Productos\ExistenProductosActivos;
 use App\Queries\Productos\SearchProductos;
 use App\Services\Bot\BotContext;
 use App\Services\Bot\BotFlow;
@@ -24,18 +23,19 @@ use Throwable;
 
 class RegistrarVentaFlow extends BotFlow
 {
-    private const METODOS_PAGO = ['efectivo', 'tarjeta', 'transferencia'];
+    /** Métodos de pago disponibles, con el texto de su botón. */
+    private const METODOS_PAGO = ['efectivo' => '💵 Efectivo'];
 
-    private const ESTADOS = ['completado', 'pendiente'];
+    private const ESTADO = 'completado';
 
     private const HORAS_RECORDAR_CONFIRMACION = 24;
 
     public function __construct(
         TelegramClient $telegram,
         ConversationManager $conversaciones,
-        private SearchClientes $searchClientes,
         private SearchProductos $searchProductos,
         private VentaService $ventaService,
+        private ExistenProductosActivos $existenProductosActivos,
     ) {
         parent::__construct($telegram, $conversaciones);
     }
@@ -47,13 +47,22 @@ class RegistrarVentaFlow extends BotFlow
 
     public function iniciar(BotContext $contexto): void
     {
-        $this->conversaciones->iniciar($contexto->canal, $contexto->externalId, $this->prefijo(), 'cliente', [
+        if (! $this->existenProductosActivos->handle()) {
+            $this->conversaciones->finalizar($contexto->canal, $contexto->externalId);
+            $this->responder($contexto, self::MENSAJE_SIN_PRODUCTOS, [
+                [['text' => '🏠 Menú', 'callback_data' => 'menu:volver']],
+            ]);
+
+            return;
+        }
+
+        $this->conversaciones->iniciar($contexto->canal, $contexto->externalId, $this->prefijo(), 'producto', [
             'items' => [],
         ]);
 
         $this->responder(
             $contexto,
-            "🛒 <b>Registrar venta</b>\n\nEscribe el <b>nombre o correo</b> del cliente.\n\nUsa /cancelar para salir."
+            "🛒 <b>Registrar venta</b>\n\nEscribe el <b>nombre o código</b> del producto a agregar.\n\nUsa /cancelar para salir."
         );
     }
 
@@ -70,10 +79,8 @@ class RegistrarVentaFlow extends BotFlow
         $datos = $sesion->datos ?? [];
 
         match ($sesion->paso) {
-            'cliente' => $this->buscarCliente($contexto, $texto),
             'producto' => $this->buscarProducto($contexto, $datos, $texto),
             'cantidad' => $this->recibirCantidad($contexto, $sesion, $datos, $texto),
-            'pago_texto' => $this->recibirMetodoPago($contexto, $sesion, $datos, $texto),
             default => $this->responder($contexto, 'Usa los botones para continuar o /cancelar para salir.'),
         };
     }
@@ -98,69 +105,14 @@ class RegistrarVentaFlow extends BotFlow
         [$opcion, $parametro] = array_pad(explode(':', $accion, 2), 2, null);
 
         match ($opcion) {
-            'cliente' => $this->elegirCliente($contexto, $sesion, $datos, $parametro),
             'prod' => $this->elegirProducto($contexto, $sesion, $datos, $parametro),
             'quitar' => $this->quitarItem($contexto, $sesion, $datos, $parametro),
             'fin' => $this->continuarAlPago($contexto, $sesion, $datos),
             'pago' => $this->elegirMetodoPago($contexto, $sesion, $datos, $parametro),
-            'estado' => $this->elegirEstado($contexto, $sesion, $datos, $parametro),
             'confirmar' => $this->confirmar($contexto, $sesion, $datos, $parametro),
             'cancelar' => $this->cancelar($contexto),
             default => parent::alRecibirCallback($contexto, $accion),
         };
-    }
-
-    private function buscarCliente(BotContext $contexto, string $texto): void
-    {
-        $termino = trim($texto);
-
-        if (mb_strlen($termino) < 2) {
-            $this->responder($contexto, 'Escribe al menos 2 caracteres para buscar al cliente.');
-
-            return;
-        }
-
-        $clientes = $this->searchClientes->handle($termino);
-
-        if ($clientes->isEmpty()) {
-            $this->responder($contexto, 'No encontré usuarios para «'.e($termino).'». Intenta con otro nombre o correo.');
-
-            return;
-        }
-
-        $teclado = $clientes->map(fn (User $cliente): array => [[
-            'text' => Str::limit($cliente->name.' · '.$cliente->email, 60),
-            'callback_data' => 'rv:cliente:'.$cliente->id,
-        ]])->all();
-
-        $teclado[] = [['text' => '🏠 Menú', 'callback_data' => 'menu:volver']];
-
-        $this->responder($contexto, 'Selecciona el cliente:', $teclado);
-    }
-
-    /**
-     * @param  array<string, mixed>  $datos
-     */
-    private function elegirCliente(BotContext $contexto, SesionBot $sesion, array $datos, ?string $id): void
-    {
-        $cliente = $id !== null && ctype_digit($id) ? User::find((int) $id) : null;
-
-        if ($cliente === null) {
-            $this->responder($contexto, 'Ese usuario ya no existe. Escribe otro nombre o correo.');
-
-            return;
-        }
-
-        $datos['cliente_id'] = $cliente->id;
-        $datos['cliente_nombre'] = $cliente->name;
-        $this->conversaciones->actualizar($sesion, 'producto', $datos);
-
-        $this->responder(
-            $contexto,
-            'Cliente: <b>'.e($cliente->name)."</b>\n\n".$this->textoCarrito($datos)
-            .'Escribe el <b>nombre o código</b> del producto a agregar.',
-            $this->tecladoCarrito($datos)
-        );
     }
 
     /**
@@ -181,7 +133,9 @@ class RegistrarVentaFlow extends BotFlow
         if ($productos->isEmpty()) {
             $this->responder(
                 $contexto,
-                'No encontré productos para «'.e($termino).'». Intenta con otro nombre o código.',
+                $this->existenProductosActivos->handle()
+                    ? 'No encontré productos para «'.e($termino).'». Intenta con otro nombre o código.'
+                    : self::MENSAJE_SIN_PRODUCTOS,
                 $this->tecladoCarrito($datos)
             );
 
@@ -203,10 +157,6 @@ class RegistrarVentaFlow extends BotFlow
      */
     private function elegirProducto(BotContext $contexto, SesionBot $sesion, array $datos, ?string $id): void
     {
-        if (! $this->tieneCliente($contexto, $sesion, $datos)) {
-            return;
-        }
-
         $producto = $id !== null && ctype_digit($id) ? Producto::find((int) $id) : null;
 
         if ($producto === null || $producto->estado !== 'activo') {
@@ -219,6 +169,14 @@ class RegistrarVentaFlow extends BotFlow
             return;
         }
 
+        $disponible = $this->disponibleParaAgregar($datos, $producto);
+
+        if ($disponible <= 0) {
+            $this->avisarSinStock($contexto, $sesion, $datos, $producto);
+
+            return;
+        }
+
         $datos['producto_id'] = $producto->id;
         $this->conversaciones->actualizar($sesion, 'cantidad', $datos);
 
@@ -226,7 +184,7 @@ class RegistrarVentaFlow extends BotFlow
             $contexto,
             'Producto: <b>'.e($producto->nombre)."</b>\n"
             .'Precio: '.$this->dinero($producto->precio_venta)."\n"
-            .'Stock disponible: '.$producto->stock_actual."\n\n"
+            .'Stock disponible: '.$disponible."\n\n"
             .'¿Qué cantidad deseas agregar?'
         );
     }
@@ -258,19 +216,30 @@ class RegistrarVentaFlow extends BotFlow
             return;
         }
 
+        $disponible = $this->disponibleParaAgregar($datos, $producto);
+
+        if ($disponible <= 0) {
+            $this->avisarSinStock($contexto, $sesion, $datos, $producto);
+
+            return;
+        }
+
+        if ((int) $cantidad > $disponible) {
+            $this->responder(
+                $contexto,
+                '⚠️ Solo puedes agregar <b>'.$disponible.'</b> de '.e($producto->nombre).'. Escribe una cantidad menor.',
+                $this->tecladoCarrito($datos)
+            );
+
+            return;
+        }
+
         $datos = $this->agregarItem($datos, $producto, (int) $cantidad);
         $this->conversaciones->actualizar($sesion, 'producto', $datos);
 
-        $advertencia = '';
-
-        if ($producto->stock_actual < $this->cantidadEnCarrito($datos, $producto->id)) {
-            $advertencia = "\n\n⚠️ La cantidad supera el stock disponible ({$producto->stock_actual}). "
-                .'Solo podrás registrar la venta como <b>pendiente</b>.';
-        }
-
         $this->responder(
             $contexto,
-            $this->textoCarrito($datos).$advertencia.'Escribe otro producto o pulsa <b>Continuar</b>.',
+            $this->textoCarrito($datos).'Escribe otro producto o pulsa <b>Continuar</b>.',
             $this->tecladoCarrito($datos)
         );
     }
@@ -305,10 +274,6 @@ class RegistrarVentaFlow extends BotFlow
      */
     private function continuarAlPago(BotContext $contexto, SesionBot $sesion, array $datos): void
     {
-        if (! $this->tieneCliente($contexto, $sesion, $datos)) {
-            return;
-        }
-
         if (($datos['items'] ?? []) === []) {
             $this->responder($contexto, 'Agrega al menos un producto antes de continuar.');
 
@@ -317,17 +282,15 @@ class RegistrarVentaFlow extends BotFlow
 
         $this->conversaciones->actualizar($sesion, 'pago', $datos);
 
-        $this->responder($contexto, '¿Cuál es el método de pago?', [
-            [
-                ['text' => '💵 Efectivo', 'callback_data' => 'rv:pago:efectivo'],
-                ['text' => '💳 Tarjeta', 'callback_data' => 'rv:pago:tarjeta'],
-            ],
-            [
-                ['text' => '🏦 Transferencia', 'callback_data' => 'rv:pago:transferencia'],
-                ['text' => '✏️ Otro', 'callback_data' => 'rv:pago:otro'],
-            ],
-            [['text' => '🏠 Menú', 'callback_data' => 'menu:volver']],
-        ]);
+        $teclado = [];
+
+        foreach (self::METODOS_PAGO as $metodo => $texto) {
+            $teclado[] = [['text' => $texto, 'callback_data' => 'rv:pago:'.$metodo]];
+        }
+
+        $teclado[] = [['text' => '🏠 Menú', 'callback_data' => 'menu:volver']];
+
+        $this->responder($contexto, '¿Cuál es el método de pago?', $teclado);
     }
 
     /**
@@ -335,66 +298,13 @@ class RegistrarVentaFlow extends BotFlow
      */
     private function elegirMetodoPago(BotContext $contexto, SesionBot $sesion, array $datos, ?string $metodo): void
     {
-        if ($metodo === 'otro') {
-            $this->conversaciones->actualizar($sesion, 'pago_texto', $datos);
-            $this->responder($contexto, 'Escribe el método de pago (máximo 50 caracteres).');
-
-            return;
-        }
-
-        if ($metodo === null || ! in_array($metodo, self::METODOS_PAGO, true)) {
+        if ($metodo === null || ! array_key_exists($metodo, self::METODOS_PAGO)) {
             parent::alRecibirCallback($contexto, 'pago');
 
             return;
         }
 
         $datos['metodo_pago'] = $metodo;
-        $this->preguntarEstado($contexto, $sesion, $datos);
-    }
-
-    /**
-     * @param  array<string, mixed>  $datos
-     */
-    private function recibirMetodoPago(BotContext $contexto, SesionBot $sesion, array $datos, string $texto): void
-    {
-        $metodo = trim($texto);
-
-        if (mb_strlen($metodo) < 2 || mb_strlen($metodo) > 50) {
-            $this->responder($contexto, 'Escribe un método de pago de entre 2 y 50 caracteres.');
-
-            return;
-        }
-
-        $datos['metodo_pago'] = $metodo;
-        $this->preguntarEstado($contexto, $sesion, $datos);
-    }
-
-    /**
-     * @param  array<string, mixed>  $datos
-     */
-    private function preguntarEstado(BotContext $contexto, SesionBot $sesion, array $datos): void
-    {
-        $this->conversaciones->actualizar($sesion, 'estado', $datos);
-
-        $this->responder($contexto, '¿En qué estado quedará la venta?', [
-            [['text' => '✅ Completada (descuenta stock)', 'callback_data' => 'rv:estado:completado']],
-            [['text' => '⏳ Pendiente', 'callback_data' => 'rv:estado:pendiente']],
-            [['text' => '🏠 Menú', 'callback_data' => 'menu:volver']],
-        ]);
-    }
-
-    /**
-     * @param  array<string, mixed>  $datos
-     */
-    private function elegirEstado(BotContext $contexto, SesionBot $sesion, array $datos, ?string $estado): void
-    {
-        if ($estado === null || ! in_array($estado, self::ESTADOS, true)) {
-            parent::alRecibirCallback($contexto, 'estado');
-
-            return;
-        }
-
-        $datos['estado'] = $estado;
         [$datos, $eliminados] = $this->refrescarPrecios($datos);
 
         if (($datos['items'] ?? []) === []) {
@@ -430,9 +340,8 @@ class RegistrarVentaFlow extends BotFlow
         }
 
         $payload = [
-            'id_cliente' => $datos['cliente_id'] ?? null,
             'metodo_pago' => $datos['metodo_pago'] ?? null,
-            'estado' => $datos['estado'] ?? null,
+            'estado' => self::ESTADO,
             'detalles' => array_map(
                 fn (array $item): array => [
                     'id_producto' => $item['id'],
@@ -457,7 +366,7 @@ class RegistrarVentaFlow extends BotFlow
             $this->volverAlCarrito(
                 $contexto,
                 $datos,
-                '⚠️ '.e($e->getMessage())."\n\nAjusta el carrito o registra la venta como pendiente."
+                '⚠️ '.e($e->getMessage())."\n\nQuita el producto del carrito y agrégalo con una cantidad menor."
             );
 
             return;
@@ -559,21 +468,6 @@ class RegistrarVentaFlow extends BotFlow
 
     /**
      * @param  array<string, mixed>  $datos
-     */
-    private function tieneCliente(BotContext $contexto, SesionBot $sesion, array $datos): bool
-    {
-        if (! empty($datos['cliente_id'])) {
-            return true;
-        }
-
-        $this->conversaciones->actualizar($sesion, 'cliente', $datos);
-        $this->responder($contexto, 'Primero selecciona el cliente. Escribe su nombre o correo.');
-
-        return false;
-    }
-
-    /**
-     * @param  array<string, mixed>  $datos
      * @return array{0: array<string, mixed>, 1: list<string>}
      */
     private function refrescarPrecios(array $datos): array
@@ -649,6 +543,31 @@ class RegistrarVentaFlow extends BotFlow
     }
 
     /**
+     * Unidades del producto que aún se pueden agregar, descontando las que ya están en el carrito.
+     *
+     * @param  array<string, mixed>  $datos
+     */
+    private function disponibleParaAgregar(array $datos, Producto $producto): int
+    {
+        return (int) $producto->stock_actual - $this->cantidadEnCarrito($datos, $producto->id);
+    }
+
+    /**
+     * @param  array<string, mixed>  $datos
+     */
+    private function avisarSinStock(BotContext $contexto, SesionBot $sesion, array $datos, Producto $producto): void
+    {
+        unset($datos['producto_id']);
+        $this->conversaciones->actualizar($sesion, 'producto', $datos);
+
+        $this->responder(
+            $contexto,
+            '⚠️ No quedan más unidades disponibles de <b>'.e($producto->nombre)."</b>.\n\n".$this->instruccionProducto($datos),
+            $this->tecladoCarrito($datos)
+        );
+    }
+
+    /**
      * @param  array<string, mixed>  $datos
      */
     private function cantidadEnCarrito(array $datos, int $idProducto): int
@@ -709,9 +628,7 @@ class RegistrarVentaFlow extends BotFlow
             $lineas[] = '⚠️ Se quitaron del carrito: '.e(implode(', ', $eliminados));
         }
 
-        $lineas[] = 'Cliente: '.e((string) ($datos['cliente_nombre'] ?? '—'));
         $lineas[] = 'Método de pago: '.e((string) ($datos['metodo_pago'] ?? '—'));
-        $lineas[] = 'Estado: '.e((string) ($datos['estado'] ?? '—'));
         $lineas[] = '';
 
         foreach ($datos['items'] ?? [] as $item) {

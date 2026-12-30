@@ -34,8 +34,9 @@ it('lista los usuarios con sus roles', function () {
 
     $this->getJson('/api/v1/usuarios')
         ->assertSuccessful()
-        ->assertJsonCount(1)
-        ->assertJsonPath('0.roles.0.nombre', 'admin');
+        ->assertJsonCount(2)
+        ->assertJsonFragment(['email' => $this->admin->email])
+        ->assertJsonFragment(['nombre' => 'admin']);
 });
 
 it('rechaza a quien no es administrador', function (array $roles) {
@@ -63,7 +64,7 @@ it('valida los datos del usuario', function (array $cambios) {
 
     $this->postJson('/api/v1/usuarios', [...$this->datos, ...$cambios])->assertUnprocessable();
 
-    expect(User::count())->toBe(1);
+    expect(User::query()->where('name', $this->datos['name'])->exists())->toBeFalse();
 })->with([
     'sin roles' => [['roles' => []]],
     'rol desconocido' => [['roles' => ['root']]],
@@ -115,7 +116,7 @@ it('impide que el administrador se quite su propio rol', function () {
 it('ya no permite el registro público', function () {
     $this->postJson('/api/auth/register', $this->datos)->assertNotFound();
 
-    expect(User::count())->toBe(1);
+    expect(User::query()->where('name', $this->datos['name'])->exists())->toBeFalse();
 });
 
 it('incluye los roles al iniciar sesión', function () {

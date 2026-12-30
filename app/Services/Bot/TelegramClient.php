@@ -9,6 +9,16 @@ use RuntimeException;
 
 class TelegramClient
 {
+    /** @var array<string, string> Comandos que Telegram muestra en el botón de menú del chat. */
+    public const COMANDOS = [
+        'menu' => 'Ver el menú principal',
+        'stock' => 'Consultar el stock de un producto',
+        'venta' => 'Registrar una venta',
+        'ventas' => 'Ver las ventas recientes',
+        'cancelar' => 'Cancelar la operación en curso',
+        'ayuda' => 'Ver qué puedo hacer',
+    ];
+
     private const TIMEOUT = 10;
 
     public function tokenConfigurado(): bool
@@ -67,6 +77,24 @@ class TelegramClient
         ], $timeout + 10);
 
         return $resultado === null ? [] : array_values($resultado);
+    }
+
+    /**
+     * Publica los comandos en el botón de menú que Telegram muestra junto al campo de texto.
+     */
+    public function publicarComandos(): bool
+    {
+        return $this->llamar('setMyCommands', [
+            'commands' => array_map(
+                fn (string $comando, string $descripcion): array => [
+                    'command' => $comando,
+                    'description' => $descripcion,
+                ],
+                array_keys(self::COMANDOS),
+                self::COMANDOS
+            ),
+            'scope' => ['type' => 'all_private_chats'],
+        ]) !== null;
     }
 
     public function setWebhook(string $url, string $secreto, bool $descartarPendientes = false): bool

@@ -152,17 +152,14 @@ function ultimoTeclado(): ?array
 /**
  * Recorre el flujo de registro de venta hasta el resumen y devuelve el callback de confirmación.
  */
-function prepararVentaBot(User $cliente, Producto $producto, int $cantidad, string $estado = 'completado'): string
+function prepararVentaBot(Producto $producto, int $cantidad): string
 {
     procesarActualizacion(actualizarCallback('menu:venta'));
-    procesarActualizacion(actualizarMensaje($cliente->name));
-    procesarActualizacion(actualizarCallback((string) ultimoCallbackData(0, 0)));
     procesarActualizacion(actualizarMensaje($producto->nombre));
     procesarActualizacion(actualizarCallback((string) ultimoCallbackData(0, 0)));
     procesarActualizacion(actualizarMensaje((string) $cantidad));
     procesarActualizacion(actualizarCallback('rv:fin'));
     procesarActualizacion(actualizarCallback('rv:pago:efectivo'));
-    procesarActualizacion(actualizarCallback('rv:estado:'.$estado));
 
     return (string) ultimoCallbackData(0, 0);
 }

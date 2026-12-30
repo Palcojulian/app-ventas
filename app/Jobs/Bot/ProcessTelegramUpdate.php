@@ -35,7 +35,7 @@ class ProcessTelegramUpdate implements ShouldQueue
         }
 
         return [
-            (new WithoutOverlapping('telegram:'.$externalId))->releaseAfter(1)->expire(60),
+            (new WithoutOverlapping('telegram:'.$externalId))->releaseAfter(1)->expireAfter(60),
         ];
     }
 

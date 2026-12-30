@@ -2,6 +2,7 @@
 
 namespace App\Actions\Ventas;
 
+use App\Actions\Usuarios\ObtenerClientePorDefectoAction;
 use App\Exceptions\StockInsuficienteException;
 use App\Models\DetalleVenta;
 use App\Models\Producto;
@@ -13,7 +14,8 @@ use Illuminate\Support\Str;
 class CreateVentaAction
 {
     public function __construct(
-        private MovimientoInventarioService $movimientoInventarioService
+        private MovimientoInventarioService $movimientoInventarioService,
+        private ObtenerClientePorDefectoAction $obtenerClientePorDefecto,
     ) {}
 
     public function handle(array $data, int $idUsuario): Venta
@@ -31,7 +33,7 @@ class CreateVentaAction
 
             $venta = Venta::create([
                 'numero_factura' => 'TMP-'.Str::uuid()->toString(),
-                'id_cliente' => $data['id_cliente'],
+                'id_cliente' => $data['id_cliente'] ?? $this->obtenerClientePorDefecto->handle()->id,
                 'subtotal' => $subtotal,
                 'impuestos' => $impuestos,
                 'descuento' => $descuento,

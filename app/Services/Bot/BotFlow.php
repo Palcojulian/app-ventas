@@ -6,6 +6,9 @@ use App\Models\SesionBot;
 
 abstract class BotFlow
 {
+    protected const MENSAJE_SIN_PRODUCTOS = "📭 Todavía no hay productos activos registrados.\n\n"
+        .'Agrégalos en la sección <b>Productos</b> del cliente web y vuelve a intentarlo.';
+
     public function __construct(
         protected TelegramClient $telegram,
         protected ConversationManager $conversaciones,

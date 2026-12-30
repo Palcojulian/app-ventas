@@ -2,6 +2,7 @@
 
 use App\Jobs\Bot\ProcessTelegramUpdate;
 use App\Models\ActualizacionBot;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
@@ -68,4 +69,13 @@ it('no aplica los middleware de sesión ni de CSRF al webhook', function () {
 
     expect($ruta)->not->toBeNull()
         ->and($ruta->gatherMiddleware())->toBe(['throttle:bot-webhook']);
+});
+
+it('procesa la actualización a través de la cola', function () {
+    config(['queue.default' => 'sync', 'services.telegram.token' => 'token-de-prueba']);
+    Http::fake(['api.telegram.org/*' => Http::response(['ok' => true, 'result' => []])]);
+
+    ProcessTelegramUpdate::dispatch(actualizarMensaje('/start'));
+
+    expect(implode("\n", mensajesEnviados()))->toContain('Cuenta no vinculada');
 });

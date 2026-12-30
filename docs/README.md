@@ -14,6 +14,8 @@ No hay registro público: un administrador crea las cuentas y asigna los roles d
 | `vendedor` | Usar el bot |
 | `cliente` | Nada adicional |
 
+La migración `2026_12_30_120000_add_cliente_por_defecto` crea `systemcliente` (`system@correo.com`, rol `cliente`), al que se asignan las ventas del bot y del cliente web. Su contraseña es aleatoria. No cambies su correo: el sistema lo busca por él y, si no lo encuentra, crea otro.
+
 Los roles solo limitan la gestión de usuarios y el bot. El resto de la API (ventas, compras, productos, categorías y proveedores) sigue abierto a cualquier usuario autenticado.
 
 ### Primer administrador

@@ -8,7 +8,9 @@ use App\Models\SesionBot;
 use App\Models\User;
 use App\Models\Venta;
 use App\Models\VinculoBot;
+use App\Services\Bot\TelegramClient;
 use App\Services\Bot\VinculoService;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
@@ -113,6 +115,7 @@ it('muestra el menú principal a un usuario vinculado', function () {
 
 it('cancela la operación en curso', function () {
     vincularBot($this->vendedor, $this->externalId);
+    Producto::factory()->create();
 
     procesarActualizacion(actualizarCallback('menu:venta', $this->externalId));
     expect(SesionBot::count())->toBe(1);
@@ -191,14 +194,13 @@ it('lista las ventas recientes y muestra el detalle', function () {
 
 it('registra una venta con el precio de catálogo', function () {
     vincularBot($this->vendedor, $this->externalId);
-    $cliente = User::factory()->create(['name' => 'Zulema Test']);
     $producto = Producto::factory()->create([
         'nombre' => 'Gaseosa Test',
         'precio_venta' => 30.0,
         'stock_actual' => 10,
     ]);
 
-    $confirmar = prepararVentaBot($cliente, $producto, 2);
+    $confirmar = prepararVentaBot($producto, 2);
 
     expect($confirmar)->toStartWith('rv:confirmar:');
     expect(implode("\n", mensajesEnviados()))->toContain('Resumen de la venta');
@@ -208,7 +210,8 @@ it('registra una venta con el precio de catálogo', function () {
     $venta = Venta::query()->sole();
     $detalle = $venta->detalleVentas()->sole();
 
-    expect($venta->id_cliente)->toBe($cliente->id)
+    expect($venta->cliente->email)->toBe('system@correo.com')
+        ->and($venta->cliente->hasRole('cliente'))->toBeTrue()
         ->and($venta->id_usuario)->toBe($this->vendedor->id)
         ->and($venta->estado)->toBe('completado')
         ->and($venta->metodo_pago)->toBe('efectivo')
@@ -224,14 +227,13 @@ it('registra una venta con el precio de catálogo', function () {
 
 it('no registra la venta dos veces al confirmar dos veces', function () {
     vincularBot($this->vendedor, $this->externalId);
-    $cliente = User::factory()->create(['name' => 'Zulema Test']);
     $producto = Producto::factory()->create([
         'nombre' => 'Gaseosa Test',
         'precio_venta' => 30.0,
         'stock_actual' => 10,
     ]);
 
-    $confirmar = prepararVentaBot($cliente, $producto, 2);
+    $confirmar = prepararVentaBot($producto, 2);
 
     procesarActualizacion(actualizarCallback($confirmar, $this->externalId));
     procesarActualizacion(actualizarCallback($confirmar, $this->externalId));
@@ -244,16 +246,15 @@ it('no registra la venta dos veces al confirmar dos veces', function () {
 
 it('reconoce una venta ya registrada aunque haya otra en curso', function () {
     vincularBot($this->vendedor, $this->externalId);
-    $cliente = User::factory()->create(['name' => 'Zulema Test']);
     $producto = Producto::factory()->create(['nombre' => 'Gaseosa Test', 'stock_actual' => 10]);
 
-    $confirmar = prepararVentaBot($cliente, $producto, 2);
+    $confirmar = prepararVentaBot($producto, 2);
     procesarActualizacion(actualizarCallback($confirmar, $this->externalId));
     procesarActualizacion(actualizarCallback('menu:venta', $this->externalId));
     procesarActualizacion(actualizarCallback($confirmar, $this->externalId));
 
     expect(Venta::count())->toBe(1)
-        ->and(SesionBot::query()->sole()->paso)->toBe('cliente')
+        ->and(SesionBot::query()->sole()->paso)->toBe('producto')
         ->and(collect(mensajesEnviados())->last())->toContain('ya fue registrada');
 });
 
@@ -270,68 +271,79 @@ it('no afirma que la venta falló cuando la confirmación es desconocida', funct
 
 it('confirma la venta aunque falle el registro en logs', function () {
     vincularBot($this->vendedor, $this->externalId);
-    $cliente = User::factory()->create(['name' => 'Zulema Test']);
     $producto = Producto::factory()->create(['nombre' => 'Gaseosa Test', 'stock_actual' => 10]);
     LogSistema::creating(fn () => throw new RuntimeException('Fallo simulado'));
 
-    procesarActualizacion(actualizarCallback(prepararVentaBot($cliente, $producto, 2), $this->externalId));
+    procesarActualizacion(actualizarCallback(prepararVentaBot($producto, 2), $this->externalId));
 
     expect(Venta::count())->toBe(1)
         ->and(collect(mensajesEnviados())->last())->toContain('Venta registrada');
 });
 
-it('rechaza la venta completada cuando no hay stock suficiente', function () {
+it('pide el producto al iniciar la venta y solo ofrece pago en efectivo', function () {
     vincularBot($this->vendedor, $this->externalId);
-    $cliente = User::factory()->create(['name' => 'Zulema Test']);
-    $producto = Producto::factory()->create([
-        'nombre' => 'Gaseosa Test',
-        'precio_venta' => 30.0,
-        'stock_actual' => 1,
-    ]);
+    $producto = Producto::factory()->create(['nombre' => 'Gaseosa Test', 'stock_actual' => 10]);
 
-    $confirmar = prepararVentaBot($cliente, $producto, 5);
+    procesarActualizacion(actualizarCallback('menu:venta', $this->externalId));
 
-    expect(implode("\n", mensajesEnviados()))->toContain('supera el stock disponible');
+    expect(collect(mensajesEnviados())->last())->toContain('del producto a agregar')
+        ->and(SesionBot::query()->sole()->paso)->toBe('producto');
+
+    procesarActualizacion(actualizarCallback('rv:prod:'.$producto->id, $this->externalId));
+    procesarActualizacion(actualizarMensaje('2', $this->externalId));
+    procesarActualizacion(actualizarCallback('rv:fin', $this->externalId));
+
+    expect(collect(ultimoTeclado())->flatten(1)->pluck('callback_data')->all())
+        ->toBe(['rv:pago:efectivo', 'menu:volver']);
+
+    procesarActualizacion(actualizarCallback('rv:pago:tarjeta', $this->externalId));
+
+    expect(SesionBot::query()->sole()->paso)->toBe('pago');
+});
+
+it('rechaza la venta si el stock se agota antes de confirmar', function () {
+    vincularBot($this->vendedor, $this->externalId);
+    $producto = Producto::factory()->create(['nombre' => 'Gaseosa Test', 'stock_actual' => 5]);
+
+    $confirmar = prepararVentaBot($producto, 5);
+    $producto->update(['stock_actual' => 1]);
 
     procesarActualizacion(actualizarCallback($confirmar, $this->externalId));
 
     expect(Venta::count())->toBe(0)
         ->and($producto->fresh()->stock_actual)->toBe(1)
-        ->and(SesionBot::query()->sole()->paso)->toBe('producto');
-
-    expect(implode("\n", mensajesEnviados()))->toContain('Stock insuficiente');
+        ->and(SesionBot::query()->sole()->paso)->toBe('producto')
+        ->and(implode("\n", mensajesEnviados()))->toContain('Stock insuficiente');
 });
 
-it('permite registrar la venta como pendiente sin stock', function () {
+it('no permite agregar más unidades que las disponibles', function () {
     vincularBot($this->vendedor, $this->externalId);
-    $cliente = User::factory()->create(['name' => 'Zulema Test']);
-    $producto = Producto::factory()->create([
-        'nombre' => 'Gaseosa Test',
-        'precio_venta' => 30.0,
-        'stock_actual' => 1,
-    ]);
+    $producto = Producto::factory()->create(['nombre' => 'Gaseosa Test', 'stock_actual' => 3]);
 
-    $confirmar = prepararVentaBot($cliente, $producto, 5, 'pendiente');
+    procesarActualizacion(actualizarCallback('menu:venta', $this->externalId));
+    procesarActualizacion(actualizarCallback('rv:prod:'.$producto->id, $this->externalId));
+    procesarActualizacion(actualizarMensaje('5', $this->externalId));
 
-    procesarActualizacion(actualizarCallback($confirmar, $this->externalId));
+    expect(collect(mensajesEnviados())->last())->toContain('Solo puedes agregar <b>3</b>')
+        ->and(SesionBot::query()->sole()->datos['items'])->toBe([]);
 
-    $venta = Venta::query()->sole();
+    procesarActualizacion(actualizarMensaje('3', $this->externalId));
+    procesarActualizacion(actualizarCallback('rv:prod:'.$producto->id, $this->externalId));
 
-    expect($venta->estado)->toBe('pendiente')
-        ->and($venta->total)->toEqual(150.0)
-        ->and($producto->fresh()->stock_actual)->toBe(1);
+    expect(collect(mensajesEnviados())->last())->toContain('No quedan más unidades')
+        ->and(SesionBot::query()->sole()->paso)->toBe('producto')
+        ->and(SesionBot::query()->sole()->datos['items'][0]['cantidad'])->toBe(3);
 });
 
 it('cancela el registro de venta desde el resumen', function () {
     vincularBot($this->vendedor, $this->externalId);
-    $cliente = User::factory()->create(['name' => 'Zulema Test']);
     $producto = Producto::factory()->create([
         'nombre' => 'Gaseosa Test',
         'precio_venta' => 30.0,
         'stock_actual' => 10,
     ]);
 
-    prepararVentaBot($cliente, $producto, 2);
+    prepararVentaBot($producto, 2);
 
     procesarActualizacion(actualizarCallback('rv:cancelar', $this->externalId));
 
@@ -339,4 +351,125 @@ it('cancela el registro de venta desde el resumen', function () {
         ->and(SesionBot::count())->toBe(0);
 
     expect(implode("\n", mensajesEnviados()))->toContain('Registro de venta cancelado');
+});
+
+it('avisa cuando no hay productos activos registrados', function (string $opcion) {
+    vincularBot($this->vendedor, $this->externalId);
+    Producto::factory()->inactivo()->create();
+
+    procesarActualizacion(actualizarCallback($opcion, $this->externalId));
+
+    expect(implode("\n", mensajesEnviados()))->toContain('Todavía no hay productos activos registrados')
+        ->and(ultimoCallbackData())->toBe('menu:volver')
+        ->and(SesionBot::count())->toBe(0);
+})->with(['consulta de stock' => 'menu:stock', 'registro de venta' => 'menu:venta']);
+
+it('responde con un teclado válido cuando la búsqueda no encuentra productos', function () {
+    vincularBot($this->vendedor, $this->externalId);
+    Producto::factory()->create(['nombre' => 'Gaseosa Test']);
+
+    procesarActualizacion(actualizarCallback('menu:stock', $this->externalId));
+    procesarActualizacion(actualizarMensaje('Inexistente', $this->externalId));
+
+    expect(implode("\n", mensajesEnviados()))->toContain('No encontré productos para «Inexistente»')
+        ->and(ultimoCallbackData())->toBe('menu:volver');
+});
+
+it('responde con un teclado válido cuando el producto ya no existe', function () {
+    vincularBot($this->vendedor, $this->externalId);
+
+    procesarActualizacion(actualizarCallback('stock:p:99999', $this->externalId));
+
+    expect(implode("\n", mensajesEnviados()))->toContain('Ese producto ya no existe')
+        ->and(ultimoCallbackData())->toBe('menu:volver');
+});
+
+it('muestra directamente el producto cuando el texto coincide con uno solo', function () {
+    vincularBot($this->vendedor, $this->externalId);
+    Producto::factory()->create(['nombre' => 'Gaseosa Test', 'stock_actual' => 7]);
+
+    procesarActualizacion(actualizarMensaje('gaseosa', $this->externalId));
+
+    expect(implode("\n", mensajesEnviados()))->toContain('Stock: 7')
+        ->and(SesionBot::count())->toBe(0);
+});
+
+it('ofrece los productos cuando el texto coincide con varios', function () {
+    vincularBot($this->vendedor, $this->externalId);
+    Producto::factory()->create(['nombre' => 'Gaseosa Test']);
+    Producto::factory()->create(['nombre' => 'Gaseosa Test Light']);
+
+    procesarActualizacion(actualizarCallback('menu:ventas', $this->externalId));
+    procesarActualizacion(actualizarMensaje('gaseosa', $this->externalId));
+
+    expect(ultimoCallbackData(0, 0))->toStartWith('stock:p:')
+        ->and(ultimoCallbackData(1, 0))->toStartWith('stock:p:');
+});
+
+it('muestra el menú ante un saludo o un número', function (string $texto) {
+    vincularBot($this->vendedor, $this->externalId);
+    Producto::factory()->create(['nombre' => 'Chocolate Hola 12']);
+
+    procesarActualizacion(actualizarMensaje($texto, $this->externalId));
+
+    expect(collect(mensajesEnviados())->last())->toContain('¿Qué deseas hacer?')
+        ->and(ultimoCallbackData())->toBe('menu:stock');
+})->with(['¡Hola!', 'Buenos días', '12']);
+
+it('explica que no hay coincidencias y muestra el menú', function (bool $hayProductos, string $esperado) {
+    vincularBot($this->vendedor, $this->externalId);
+
+    if ($hayProductos) {
+        Producto::factory()->create(['nombre' => 'Gaseosa Test']);
+    }
+
+    procesarActualizacion(actualizarMensaje('inexistente', $this->externalId));
+
+    expect(collect(mensajesEnviados())->last())->toContain($esperado)
+        ->and(ultimoCallbackData())->toBe('menu:stock');
+})->with([
+    'con productos' => [true, 'No encontré productos para «inexistente»'],
+    'sin productos' => [false, 'Todavía no hay productos activos registrados'],
+]);
+
+it('no interpreta como búsqueda directa el texto de una venta en curso', function () {
+    vincularBot($this->vendedor, $this->externalId);
+    Producto::factory()->create(['nombre' => 'Gaseosa Test']);
+
+    procesarActualizacion(actualizarMensaje('/venta', $this->externalId));
+    procesarActualizacion(actualizarMensaje('gaseosa', $this->externalId));
+
+    expect(collect(mensajesEnviados())->last())->toContain('No encontré usuarios')
+        ->and(SesionBot::query()->sole()->flujo)->toBe('rv');
+});
+
+it('abre cada función con su comando', function (string $comando, string $esperado) {
+    vincularBot($this->vendedor, $this->externalId);
+    Producto::factory()->create();
+
+    procesarActualizacion(actualizarMensaje($comando, $this->externalId));
+
+    expect(collect(mensajesEnviados())->last())->toContain($esperado);
+})->with([
+    ['/stock', 'Consultar stock'],
+    ['/venta', 'Registrar venta'],
+    ['/ventas', 'No hay ventas para mostrar'],
+]);
+
+it('avisa que solo entiende texto cuando recibe otro contenido', function () {
+    $actualizacion = actualizarMensaje('', $this->externalId);
+    unset($actualizacion['message']['text']);
+    $actualizacion['message']['voice'] = ['file_id' => 'audio-1'];
+
+    procesarActualizacion($actualizacion);
+
+    expect(mensajesEnviados())->toHaveCount(1)
+        ->and(mensajesEnviados()[0])->toContain('solo entiendo mensajes de texto');
+});
+
+it('publica los comandos en el menú de Telegram', function () {
+    expect(app(TelegramClient::class)->publicarComandos())->toBeTrue();
+
+    Http::assertSent(fn (Request $peticion): bool => str_ends_with($peticion->url(), '/setMyCommands')
+        && array_column($peticion['commands'], 'command') === array_keys(TelegramClient::COMANDOS));
 });

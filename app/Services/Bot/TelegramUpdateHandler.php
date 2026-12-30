@@ -5,6 +5,8 @@ namespace App\Services\Bot;
 use App\Exceptions\Bot\ChatVinculadoException;
 use App\Exceptions\Bot\CodigoVinculacionInvalidoException;
 use App\Models\User;
+use App\Services\Bot\Flows\ConsultarStockFlow;
+use App\Services\Bot\Flows\ListarVentasFlow;
 use App\Services\Bot\Flows\MenuFlow;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -18,6 +20,12 @@ class TelegramUpdateHandler
 
     private const BLOQUEO_VINCULACION_SEGUNDOS = 900;
 
+    private const SALUDOS = ['hola', 'buenas', 'buenos dias', 'buenas tardes', 'buenas noches', 'menu', 'inicio'];
+
+    private const CONTENIDOS_NO_SOPORTADOS = [
+        'animation', 'audio', 'contact', 'document', 'location', 'photo', 'sticker', 'video', 'video_note', 'voice',
+    ];
+
     private const MENSAJE_SIN_PERMISOS = 'Tu usuario no tiene permisos para usar este bot.';
 
     public function __construct(
@@ -27,6 +35,7 @@ class TelegramUpdateHandler
         private ConversationManager $conversaciones,
         private FlowRegistry $flujos,
         private MenuFlow $menu,
+        private ConsultarStockFlow $consultarStock,
     ) {}
 
     /**
@@ -67,6 +76,10 @@ class TelegramUpdateHandler
         }
 
         if ($texto === '') {
+            if (array_intersect(self::CONTENIDOS_NO_SOPORTADOS, array_keys($mensaje)) !== []) {
+                $this->telegram->sendMessage($chatId, 'Por ahora solo entiendo mensajes de texto. Usa /menu para ver las opciones.');
+            }
+
             return;
         }
 
@@ -108,13 +121,33 @@ class TelegramUpdateHandler
         $sesion = $this->conversaciones->obtener(self::CANAL, $externalId);
         $flujo = $sesion === null ? null : $this->flujos->porPrefijo((string) $sesion->flujo);
 
-        if ($flujo === null) {
-            $this->menu->mostrar($contexto);
+        if ($flujo === null || $flujo instanceof ListarVentasFlow) {
+            $this->manejarTextoLibre($contexto, $texto);
 
             return;
         }
 
         $flujo->alRecibirTexto($contexto, $texto);
+    }
+
+    /**
+     * Sin una operación que espere texto, lo interpreta como la búsqueda de un producto.
+     */
+    private function manejarTextoLibre(BotContext $contexto, string $texto): void
+    {
+        $esBusqueda = mb_strlen($texto) >= 2
+            && preg_match('/\p{L}/u', $texto) === 1
+            && ! in_array(trim(Str::lower(Str::ascii($texto)), ' .,!?'), self::SALUDOS, true);
+
+        if (! $esBusqueda) {
+            $this->menu->mostrar($contexto);
+
+            return;
+        }
+
+        if (! $this->consultarStock->buscarDirecto($contexto, $texto)) {
+            $this->menu->mostrar($contexto, $this->consultarStock->mensajeSinResultados($texto));
+        }
     }
 
     /**
@@ -231,6 +264,7 @@ class TelegramUpdateHandler
     {
         match ($comando) {
             '/menu' => $this->volverAlMenu($contexto),
+            '/stock', '/venta', '/ventas' => $this->manejarMenu($contexto, Str::after($comando, '/')),
             '/cancelar' => $this->cancelar($contexto),
             '/ayuda' => $this->telegram->sendMessage($contexto->chatId, $this->ayuda(), MenuFlow::teclado()),
             default => $this->telegram->sendMessage(
@@ -278,11 +312,12 @@ class TelegramUpdateHandler
 
     private function ayuda(): string
     {
-        return "❓ <b>Ayuda</b>\n\n"
-            ."/menu — mostrar el menú principal\n"
-            ."/cancelar — cancelar la operación en curso\n"
-            ."/ayuda — ver esta ayuda\n\n"
-            .'Desde el menú puedes consultar el stock, revisar las ventas recientes '
-            .'y registrar ventas con los precios de catálogo.';
+        $comandos = collect(TelegramClient::COMANDOS)
+            ->map(fn (string $descripcion, string $comando): string => "/{$comando} — ".Str::lcfirst($descripcion))
+            ->implode("\n");
+
+        return "❓ <b>Ayuda</b>\n\n{$comandos}\n\n"
+            .'También puedes escribir directamente el nombre o código de un producto para ver su stock. '
+            .'Las ventas se registran con los precios de catálogo.';
     }
 }

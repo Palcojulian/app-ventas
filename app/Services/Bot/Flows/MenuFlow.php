@@ -36,11 +36,21 @@ class MenuFlow extends BotFlow
         $this->mostrar($contexto);
     }
 
-    public function mostrar(BotContext $contexto): void
+    /**
+     * @param  string|null  $aviso  Texto que reemplaza al saludo, ya escapado para HTML.
+     */
+    public function mostrar(BotContext $contexto, ?string $aviso = null): void
     {
+        if ($aviso !== null) {
+            $this->responder($contexto, $aviso."\n\n¿Qué deseas hacer?", self::teclado());
+
+            return;
+        }
+
         $this->responder(
             $contexto,
-            'Hola, <b>'.e($contexto->usuario->name).'</b>. ¿Qué deseas hacer?',
+            'Hola, <b>'.e($contexto->usuario->name)."</b>. ¿Qué deseas hacer?\n\n"
+                .'También puedes escribir directamente el nombre o código de un producto para ver su stock.',
             self::teclado()
         );
     }

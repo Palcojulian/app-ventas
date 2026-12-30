@@ -19,7 +19,7 @@ it('no crea el administrador si las contraseñas no coinciden', function () {
         ->expectsQuestion('Repite la contraseña', 'otra-clave')
         ->assertFailed();
 
-    expect(User::count())->toBe(0);
+    expect(User::query()->where('email', 'admin@example.com')->exists())->toBeFalse();
 });
 
 it('convierte en administrador a un usuario existente conservando sus roles', function () {

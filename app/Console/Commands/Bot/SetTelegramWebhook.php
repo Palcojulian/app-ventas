@@ -45,6 +45,10 @@ class SetTelegramWebhook extends Command
 
         $this->components->info('Webhook registrado en '.$url);
 
+        if (! $telegram->publicarComandos()) {
+            $this->components->warn('No se pudieron publicar los comandos del bot. Revisa el log de la aplicación.');
+        }
+
         return self::SUCCESS;
     }
 }

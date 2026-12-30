@@ -15,14 +15,14 @@ La suite usa `RefreshDatabase` en `tests/Feature`, por lo que cada prueba corre 
 
 | Directorio | Pruebas | Qué cubre |
 |---|---|---|
-| `tests/Feature/Ventas` | 17 | Creación de ventas pendientes y completadas, precio de catálogo, impuestos y descuento, validación de stock con productos repetidos, numeración de facturas, transiciones de estado, eliminación y respuestas de la API (201, 422, 401) |
+| `tests/Feature/Ventas` | 18 | Creación de ventas pendientes y completadas, precio de catálogo, impuestos y descuento, validación de stock con productos repetidos, numeración de facturas, transiciones de estado, eliminación y respuestas de la API (201, 422, 401) |
 | `tests/Feature/Compras` | 3 | Compra pendiente, compra completada con ingreso de stock y actualización de costo, eliminación |
 | `tests/Feature/Productos` | 7 | Código generado por categoría sin repeticiones, actualización parcial, eliminación, consulta por id y 404 |
 | `tests/Feature/Categorias` | 11 | CRUD y eventos, filtro por estado, categorías base, prefijos únicos y rechazo del borrado con productos (409) |
 | `tests/Feature/Usuarios` | 13 | Gestión de usuarios y roles, permisos, contraseñas y sesiones, ausencia de registro público y comando `usuarios:crear-admin` |
-| `tests/Feature/Bot` | 34 | Vinculación, webhook y flujos del bot |
+| `tests/Feature/Bot` | 47 | Vinculación, webhook y flujos del bot |
 | Ejemplos de Laravel | 2 | `ExampleTest` de feature y de unit |
-| **Total** | **87** | |
+| **Total** | **103** | |
 
 Se cuentan las pruebas definidas; las que usan datasets se ejecutan una vez por cada caso.
 
@@ -32,7 +32,7 @@ Se cuentan las pruebas definidas; las que usan datasets se ejecutan una vez por 
 |---|---|
 | `BotVinculoApiTest` | Generación de código y su hash, reemplazo del código anterior, rechazo por rol, autenticación, listado y eliminación solo de vínculos propios |
 | `TelegramWebhookTest` | Secreto inválido o sin configurar (403), actualización válida (job despachado), actualización duplicada (un solo job), payload sin `update_id` (400) y ausencia de middleware de sesión y CSRF |
-| `TelegramBotTest` | Chat no vinculado, vinculación con código válido, código inválido y bloqueo por intentos, invalidación del código anterior, chat ya vinculado, usuario sin permisos, grupos, menú, `/cancelar`, consulta de stock, costo solo para admin, listado y detalle de ventas, registro de venta con precio de catálogo, doble confirmación, stock insuficiente, venta pendiente sin stock y cancelación |
+| `TelegramBotTest` | Chat no vinculado, vinculación con código válido, código inválido y bloqueo por intentos, invalidación del código anterior, chat ya vinculado, usuario sin permisos, grupos, menú, `/cancelar`, consulta de stock, costo solo para admin, listado y detalle de ventas, registro de venta con precio de catálogo, doble confirmación, cliente por defecto, solo pago en efectivo, límite de cantidad según el stock, stock agotado antes de confirmar y cancelación |
 
 Las pruebas del bot usan `Http::fake()` para interceptar las llamadas a la API de Telegram. Los helpers de `tests/Pest.php` arman actualizaciones de mensaje y de callback, ejecutan el handler y leen los mensajes y teclados enviados.
 
@@ -48,4 +48,4 @@ Las pruebas del bot usan `Http::fake()` para interceptar las llamadas a la API d
 
 La implementación inicial del bot se verificó con una copia de trabajo del proyecto, con las dependencias de desarrollo instaladas, apuntando a una base de datos de pruebas separada (`app_ventas_test`) en MySQL. La base de datos de desarrollo (`app_ventas`) no se modificó. El resultado fue de 60 pruebas y 177 aserciones en verde, y Pint sin cambios pendientes sobre los archivos modificados.
 
-Las pruebas añadidas o modificadas después (usuarios, categorías, códigos de producto, stock de ventas pendientes y doble confirmación) **todavía no se han ejecutado con Pest**. Ese comportamiento se comprobó con scripts contra la aplicación real y una base SQLite temporal. Pint tampoco se ha pasado sobre esos cambios.
+Las pruebas añadidas o modificadas después (usuarios, categorías, códigos de producto, stock de ventas pendientes, doble confirmación, comandos del bot y cliente por defecto) **todavía no se han ejecutado con Pest**. Ese comportamiento se comprobó con scripts contra la aplicación real y una base SQLite temporal. Pint tampoco se ha pasado sobre esos cambios.
