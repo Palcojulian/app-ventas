@@ -2,6 +2,7 @@
 
 namespace App\Services\Bot\Flows;
 
+use App\Exceptions\Bot\FotoProductoException;
 use App\Exceptions\StockInsuficienteException;
 use App\Http\Requests\Ventas\StoreVentaRequest;
 use App\Models\LogSistema;
@@ -13,8 +14,10 @@ use App\Queries\Productos\SearchProductos;
 use App\Services\Bot\BotContext;
 use App\Services\Bot\BotFlow;
 use App\Services\Bot\ConversationManager;
+use App\Services\Bot\FotoProductoService;
 use App\Services\Bot\TelegramClient;
 use App\Services\Ventas\VentaService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -36,6 +39,7 @@ class RegistrarVentaFlow extends BotFlow
         private SearchProductos $searchProductos,
         private VentaService $ventaService,
         private ExistenProductosActivos $existenProductosActivos,
+        private FotoProductoService $fotos,
     ) {
         parent::__construct($telegram, $conversaciones);
     }
@@ -48,10 +52,7 @@ class RegistrarVentaFlow extends BotFlow
     public function iniciar(BotContext $contexto): void
     {
         if (! $this->existenProductosActivos->handle()) {
-            $this->conversaciones->finalizar($contexto->canal, $contexto->externalId);
-            $this->responder($contexto, self::MENSAJE_SIN_PRODUCTOS, [
-                [['text' => '🏠 Menú', 'callback_data' => 'menu:volver']],
-            ]);
+            $this->avisarSinProductos($contexto);
 
             return;
         }
@@ -62,7 +63,7 @@ class RegistrarVentaFlow extends BotFlow
 
         $this->responder(
             $contexto,
-            "🛒 <b>Registrar venta</b>\n\nEscribe el <b>nombre o código</b> del producto a agregar.\n\nUsa /cancelar para salir."
+            "🛒 <b>Registrar venta</b>\n\nEscribe el <b>nombre o código</b> del producto a agregar, o envía una foto.\n\nUsa /cancelar para salir."
         );
     }
 
@@ -83,6 +84,50 @@ class RegistrarVentaFlow extends BotFlow
             'cantidad' => $this->recibirCantidad($contexto, $sesion, $datos, $texto),
             default => $this->responder($contexto, 'Usa los botones para continuar o /cancelar para salir.'),
         };
+    }
+
+    /**
+     * Propone los productos reconocidos en la foto. Si no hay una venta en curso, comienza una.
+     */
+    public function alRecibirFoto(BotContext $contexto, string $fileId): void
+    {
+        $sesion = $this->sesionActiva($contexto);
+
+        if ($sesion !== null && ! in_array($sesion->paso, ['producto', 'cantidad'], true)) {
+            $this->responder($contexto, 'Usa los botones para continuar o /cancelar para salir.');
+
+            return;
+        }
+
+        if (! $this->existenProductosActivos->handle()) {
+            $this->avisarSinProductos($contexto);
+
+            return;
+        }
+
+        $datos = $sesion?->datos ?? ['items' => []];
+        unset($datos['producto_id']);
+        $this->conversaciones->iniciar($contexto->canal, $contexto->externalId, $this->prefijo(), 'producto', $datos);
+
+        try {
+            $productos = $this->fotos->buscar($contexto, $fileId);
+        } catch (FotoProductoException $e) {
+            $this->responder(
+                $contexto,
+                '⚠️ '.e($e->getMessage())."\n\n".$this->instruccionProducto($datos),
+                $this->tecladoCarrito($datos)
+            );
+
+            return;
+        }
+
+        $mensaje = match ($productos->count()) {
+            0 => "No reconocí ningún producto en la foto. Prueba con otra más cercana.\n\n".$this->instruccionProducto($datos),
+            1 => '📷 ¿Es <b>'.e($productos->first()->nombre)."</b>?\n\nPúlsalo para agregarlo. Si no es, escribe su nombre o código.",
+            default => "📷 ¿Cuál de estos es?\n\nSi no aparece, escribe su nombre o código.",
+        };
+
+        $this->responder($contexto, $mensaje, array_merge($this->tecladoProductos($productos), $this->tecladoCarrito($datos)));
     }
 
     public function alRecibirCallback(BotContext $contexto, string $accion): void
@@ -142,14 +187,33 @@ class RegistrarVentaFlow extends BotFlow
             return;
         }
 
-        $teclado = $productos->map(fn (Producto $producto): array => [[
+        $this->responder(
+            $contexto,
+            'Selecciona el producto a agregar:',
+            array_merge($this->tecladoProductos($productos), $this->tecladoCarrito($datos))
+        );
+    }
+
+    private function avisarSinProductos(BotContext $contexto): void
+    {
+        $this->conversaciones->finalizar($contexto->canal, $contexto->externalId);
+        $this->responder($contexto, self::MENSAJE_SIN_PRODUCTOS, [
+            [['text' => '🏠 Menú', 'callback_data' => 'menu:volver']],
+        ]);
+    }
+
+    /**
+     * @param  Collection<int, Producto>  $productos
+     * @return array<int, array<int, array{text: string, callback_data: string}>>
+     */
+    private function tecladoProductos(Collection $productos): array
+    {
+        return $productos->map(fn (Producto $producto): array => [[
             'text' => Str::limit($producto->codigo.' · '.$producto->nombre, 32)
                 .' — '.$this->dinero($producto->precio_venta)
                 .' (stock '.$producto->stock_actual.')',
             'callback_data' => 'rv:prod:'.$producto->id,
         ]])->all();
-
-        $this->responder($contexto, 'Selecciona el producto a agregar:', array_merge($teclado, $this->tecladoCarrito($datos)));
     }
 
     /**

@@ -6,9 +6,9 @@ El bot permite al personal interno (roles `admin` y `vendedor`) consultar el sto
 
 | Puede | No puede |
 |---|---|
-| Consultar stock por nombre o código | Actualizar o eliminar registros |
+| Consultar stock por nombre, código o foto | Actualizar o eliminar registros |
 | Listar ventas recientes, filtrarlas y ver su detalle | Cambiar precios ni ningún dato de productos |
-| Registrar una venta con los precios de catálogo | Registrar compras, categorías o proveedores |
+| Registrar una venta con los precios de catálogo, escribiendo los productos o enviando su foto | Registrar compras, categorías o proveedores |
 | Registrar ventas completadas, en efectivo y al cliente por defecto | Aplicar impuestos o descuentos |
 
 Los precios de venta siempre salen de `productos.precio_venta`. Cualquier cambio de precio se hace desde el cliente web.

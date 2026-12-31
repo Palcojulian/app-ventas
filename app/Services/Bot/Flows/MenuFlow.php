@@ -50,7 +50,7 @@ class MenuFlow extends BotFlow
         $this->responder(
             $contexto,
             'Hola, <b>'.e($contexto->usuario->name)."</b>. ¿Qué deseas hacer?\n\n"
-                .'También puedes escribir directamente el nombre o código de un producto para ver su stock.',
+                .'También puedes escribir directamente el nombre o código de un producto para ver su stock, o enviar una foto del producto para venderlo.',
             self::teclado()
         );
     }

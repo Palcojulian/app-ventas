@@ -44,11 +44,13 @@ Telegram
 
 | Pieza | Responsabilidad |
 |---|---|
-| `ProcessTelegramUpdate` | Job en cola (`$tries = 5`, `$timeout = 30`). Usa `WithoutOverlapping` con la clave `telegram:{from.id}`, de modo que los mensajes de un mismo chat se procesan en orden. |
-| `TelegramUpdateHandler` | Extrae `message` o `callback_query`; rechaza grupos y contenido que no sea texto; resuelve la identidad; verifica el rol; enruta comandos, texto libre y callbacks. |
+| `ProcessTelegramUpdate` | Job en cola (`$tries = 5`, `$timeout = 55`). Usa `WithoutOverlapping` con la clave `telegram:{from.id}`, de modo que los mensajes de un mismo chat se procesan en orden. |
+| `TelegramUpdateHandler` | Extrae `message` o `callback_query`; rechaza grupos y contenido que no sea texto o foto; resuelve la identidad; verifica el rol; enruta comandos, texto libre, fotos y callbacks. |
 | `IdentityResolver` | Busca el `VinculoBot` por canal y `external_id`, y actualiza `username` y `ultimo_uso_en` con un mínimo de cinco minutos entre escrituras. |
 | `VinculoService` | Genera códigos de vinculación, lista y elimina vínculos, y valida el código recibido desde el chat. |
 | `ConversationManager` | Crea, actualiza, expira y elimina sesiones. `consumirConfirmacion` bloquea la fila de sesión, valida el token y la elimina en una sola transacción. |
+| `FotoProductoService` | Descarga la foto de Telegram, limita los envíos a 15 por minuto y pide a `IdentificadorProductos` los productos reconocidos. |
+| `IdentificadorProductos` | En `app/Services/Productos`. Envía la foto y el catálogo activo a la API Interactions de Gemini y descarta los ids que no estén en el catálogo. |
 | `BotContext` | Datos inmutables del mensaje en curso: canal, chat, `external_id`, usuario, `username`, `message_id` y `callback_id`. |
 
 ## Flujos

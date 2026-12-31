@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Bot\Flows\ConsultarStockFlow;
 use App\Services\Bot\Flows\ListarVentasFlow;
 use App\Services\Bot\Flows\MenuFlow;
+use App\Services\Bot\Flows\RegistrarVentaFlow;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -23,7 +24,7 @@ class TelegramUpdateHandler
     private const SALUDOS = ['hola', 'buenas', 'buenos dias', 'buenas tardes', 'buenas noches', 'menu', 'inicio'];
 
     private const CONTENIDOS_NO_SOPORTADOS = [
-        'animation', 'audio', 'contact', 'document', 'location', 'photo', 'sticker', 'video', 'video_note', 'voice',
+        'animation', 'audio', 'contact', 'document', 'location', 'sticker', 'video', 'video_note', 'voice',
     ];
 
     private const MENSAJE_SIN_PERMISOS = 'Tu usuario no tiene permisos para usar este bot.';
@@ -36,6 +37,7 @@ class TelegramUpdateHandler
         private FlowRegistry $flujos,
         private MenuFlow $menu,
         private ConsultarStockFlow $consultarStock,
+        private RegistrarVentaFlow $registrarVenta,
     ) {}
 
     /**
@@ -64,6 +66,7 @@ class TelegramUpdateHandler
         $from = $mensaje['from'] ?? [];
         $externalId = (string) ($from['id'] ?? '');
         $texto = trim((string) ($mensaje['text'] ?? ''));
+        $foto = $this->idFoto($mensaje);
 
         if ($chatId === '' || $externalId === '') {
             return;
@@ -75,9 +78,9 @@ class TelegramUpdateHandler
             return;
         }
 
-        if ($texto === '') {
+        if ($texto === '' && $foto === null) {
             if (array_intersect(self::CONTENIDOS_NO_SOPORTADOS, array_keys($mensaje)) !== []) {
-                $this->telegram->sendMessage($chatId, 'Por ahora solo entiendo mensajes de texto. Usa /menu para ver las opciones.');
+                $this->telegram->sendMessage($chatId, 'Por ahora solo entiendo mensajes de texto y fotos de productos. Usa /menu para ver las opciones.');
             }
 
             return;
@@ -112,22 +115,59 @@ class TelegramUpdateHandler
         $this->identidades->registrarUso($vinculo, $username);
         $contexto = new BotContext(self::CANAL, $chatId, $externalId, $usuario, $username);
 
+        if ($foto !== null) {
+            $this->manejarFoto($contexto, $foto);
+
+            return;
+        }
+
         if (str_starts_with($texto, '/')) {
             $this->manejarComando($contexto, $comando);
 
             return;
         }
 
-        $sesion = $this->conversaciones->obtener(self::CANAL, $externalId);
-        $flujo = $sesion === null ? null : $this->flujos->porPrefijo((string) $sesion->flujo);
+        $flujo = $this->flujoEnCurso($contexto);
 
-        if ($flujo === null || $flujo instanceof ListarVentasFlow) {
+        if ($flujo === null) {
             $this->manejarTextoLibre($contexto, $texto);
 
             return;
         }
 
         $flujo->alRecibirTexto($contexto, $texto);
+    }
+
+    /**
+     * Operación que espera una respuesta. El listado de ventas solo usa botones, así que no cuenta.
+     */
+    private function flujoEnCurso(BotContext $contexto): ?BotFlow
+    {
+        $sesion = $this->conversaciones->obtener($contexto->canal, $contexto->externalId);
+        $flujo = $sesion === null ? null : $this->flujos->porPrefijo((string) $sesion->flujo);
+
+        return $flujo instanceof ListarVentasFlow ? null : $flujo;
+    }
+
+    /**
+     * Telegram envía la foto en varios tamaños, del menor al mayor.
+     *
+     * @param  array<string, mixed>  $mensaje
+     */
+    private function idFoto(array $mensaje): ?string
+    {
+        $tamanos = $mensaje['photo'] ?? null;
+        $id = is_array($tamanos) && $tamanos !== [] ? ($tamanos[array_key_last($tamanos)]['file_id'] ?? null) : null;
+
+        return is_string($id) && $id !== '' ? $id : null;
+    }
+
+    /**
+     * Sin una operación en curso, la foto comienza una venta.
+     */
+    private function manejarFoto(BotContext $contexto, string $fileId): void
+    {
+        ($this->flujoEnCurso($contexto) ?? $this->registrarVenta)->alRecibirFoto($contexto, $fileId);
     }
 
     /**
@@ -317,7 +357,7 @@ class TelegramUpdateHandler
             ->implode("\n");
 
         return "❓ <b>Ayuda</b>\n\n{$comandos}\n\n"
-            .'También puedes escribir directamente el nombre o código de un producto para ver su stock. '
+            .'También puedes escribir directamente el nombre o código de un producto para ver su stock, o enviar una foto del producto para venderlo. '
             .'Las ventas se registran con los precios de catálogo.';
     }
 }

@@ -23,6 +23,11 @@ abstract class BotFlow
         $this->responder($contexto, 'No esperaba texto en este paso. Usa /menu para volver al menú principal.');
     }
 
+    public function alRecibirFoto(BotContext $contexto, string $fileId): void
+    {
+        $this->responder($contexto, 'No esperaba una foto en este paso. Usa /menu para volver al menú principal.');
+    }
+
     public function alRecibirCallback(BotContext $contexto, string $accion): void
     {
         $this->responder($contexto, 'Esta opción ya no está disponible. Usa /menu para volver al menú principal.');

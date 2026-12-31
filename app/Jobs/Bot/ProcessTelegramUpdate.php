@@ -16,7 +16,7 @@ class ProcessTelegramUpdate implements ShouldQueue
 
     public int $tries = 5;
 
-    public int $timeout = 30;
+    public int $timeout = 55;
 
     /**
      * @param  array<string, mixed>  $update

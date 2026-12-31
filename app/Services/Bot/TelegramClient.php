@@ -65,6 +65,39 @@ class TelegramClient
         ], fn (mixed $valor): bool => $valor !== null)) !== null;
     }
 
+    public function mostrarEscribiendo(string $chatId): bool
+    {
+        return $this->llamar('sendChatAction', ['chat_id' => $chatId, 'action' => 'typing'], 5, 'debug') !== null;
+    }
+
+    /**
+     * Devuelve el contenido del archivo, o null si no se pudo descargar.
+     */
+    public function descargarArchivo(string $fileId): ?string
+    {
+        $ruta = $this->llamar('getFile', ['file_id' => $fileId])['file_path'] ?? null;
+
+        if (! is_string($ruta) || $ruta === '') {
+            return null;
+        }
+
+        try {
+            $respuesta = Http::timeout(self::TIMEOUT)->get($this->baseUrl('/file').'/'.$ruta);
+        } catch (ConnectionException) {
+            Log::error('No se pudo descargar un archivo de Telegram.');
+
+            return null;
+        }
+
+        if ($respuesta->failed() || $respuesta->body() === '') {
+            Log::error('No se pudo descargar un archivo de Telegram.', ['status' => $respuesta->status()]);
+
+            return null;
+        }
+
+        return $respuesta->body();
+    }
+
     /**
      * @return array<int, array<string, mixed>>
      */
@@ -148,9 +181,9 @@ class TelegramClient
         return is_array($resultado) ? $resultado : [];
     }
 
-    private function baseUrl(): string
+    private function baseUrl(string $seccion = ''): string
     {
         return rtrim((string) config('services.telegram.api_url', 'https://api.telegram.org'), '/')
-            .'/bot'.config('services.telegram.token');
+            .$seccion.'/bot'.config('services.telegram.token');
     }
 }

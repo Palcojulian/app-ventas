@@ -1,6 +1,6 @@
 # 04 — Flujos del bot
 
-El bot solo atiende chats privados. Los mensajes de grupos o canales reciben "Este bot solo funciona en un chat privado." y las fotos, audios, stickers y demás contenido sin texto reciben un aviso de que solo entiende texto. Un chat no vinculado recibe las instrucciones de vinculación y nunca datos del sistema.
+El bot solo atiende chats privados. Los mensajes de grupos o canales reciben "Este bot solo funciona en un chat privado." y los audios, stickers, archivos y demás contenido reciben un aviso de que solo entiende texto y fotos de productos. Un chat no vinculado recibe las instrucciones de vinculación y nunca datos del sistema.
 
 ## Comandos
 
@@ -34,6 +34,23 @@ Si no hay una búsqueda ni una venta en curso, el bot interpreta el texto como e
 | Un saludo ("hola", "buenos días"), un número o un solo carácter | El menú |
 
 Con una búsqueda o una venta en curso, el texto es la respuesta a ese paso.
+
+## Fotos de productos
+
+El bot identifica el producto de una foto con Gemini, comparándola con los nombres, categorías y descripciones de los productos activos. El precio y el stock salen siempre de la base de datos.
+
+| Situación | Qué hace |
+|---|---|
+| Sin operación en curso, o viendo las ventas | Comienza una venta y propone los productos reconocidos |
+| Venta en los pasos `producto` o `cantidad` | Propone los productos y conserva el carrito |
+| Venta en los pasos `pago` o `confirmacion` | No analiza la foto; pide usar los botones |
+| Consulta de stock | Muestra el detalle, o una lista si hay varias opciones |
+
+- Propone hasta cinco productos con botones `rv:prod:{id}`. Nunca agrega uno sin que el usuario lo pulse.
+- Si no reconoce ninguno, o si falla la descarga o Gemini, lo avisa y permite escribir el nombre.
+- No cuenta las unidades de la foto: la cantidad se escribe.
+- La foto tiene que enviarse como imagen, no como archivo. El texto que la acompañe se ignora.
+- Cuanto más completo sea el nombre del producto (marca y presentación), mejor lo reconoce.
 
 ## Menú principal
 

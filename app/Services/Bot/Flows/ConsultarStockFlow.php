@@ -2,6 +2,7 @@
 
 namespace App\Services\Bot\Flows;
 
+use App\Exceptions\Bot\FotoProductoException;
 use App\Models\Producto;
 use App\Queries\Productos\ExistenProductosActivos;
 use App\Queries\Productos\GetProductoById;
@@ -9,6 +10,7 @@ use App\Queries\Productos\SearchProductos;
 use App\Services\Bot\BotContext;
 use App\Services\Bot\BotFlow;
 use App\Services\Bot\ConversationManager;
+use App\Services\Bot\FotoProductoService;
 use App\Services\Bot\TelegramClient;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -23,6 +25,7 @@ class ConsultarStockFlow extends BotFlow
         private SearchProductos $searchProductos,
         private GetProductoById $getProductoById,
         private ExistenProductosActivos $existenProductosActivos,
+        private FotoProductoService $fotos,
     ) {
         parent::__construct($telegram, $conversaciones);
     }
@@ -45,7 +48,7 @@ class ConsultarStockFlow extends BotFlow
 
         $this->responder(
             $contexto,
-            "📦 <b>Consultar stock</b>\n\nEscribe el <b>nombre o código</b> del producto.\n\nUsa /cancelar para salir."
+            "📦 <b>Consultar stock</b>\n\nEscribe el <b>nombre o código</b> del producto, o envía una foto.\n\nUsa /cancelar para salir."
         );
     }
 
@@ -78,6 +81,35 @@ class ConsultarStockFlow extends BotFlow
         }
 
         $this->mostrarResultados($contexto, $termino, $productos);
+    }
+
+    public function alRecibirFoto(BotContext $contexto, string $fileId): void
+    {
+        try {
+            $productos = $this->fotos->buscar($contexto, $fileId);
+        } catch (FotoProductoException $e) {
+            $this->responder($contexto, '⚠️ '.e($e->getMessage()).' Escribe el nombre o código.', [[self::botonMenu()]]);
+
+            return;
+        }
+
+        if ($productos->isEmpty()) {
+            $this->responder(
+                $contexto,
+                'No reconocí ningún producto en la foto. Prueba con otra más cercana o escribe el nombre o código.',
+                [[self::botonMenu()]]
+            );
+
+            return;
+        }
+
+        if ($productos->count() === 1) {
+            $this->mostrarDetalle($contexto, $productos->first());
+
+            return;
+        }
+
+        $this->mostrarResultados($contexto, 'la foto', $productos);
     }
 
     /**

@@ -15,8 +15,10 @@
 | `TELEGRAM_WEBHOOK_SECRET` | Solo con webhook | Secreto de 1 a 256 caracteres (`A-Z`, `a-z`, `0-9`, `_`, `-`) que Telegram envía en `X-Telegram-Bot-Api-Secret-Token`. |
 | `TELEGRAM_BOT_USERNAME` | No | Nombre del bot sin `@`. Si está, la API de vinculación devuelve el enlace `https://t.me/<bot>?start=<codigo>`. |
 | `TELEGRAM_API_URL` | No | Base de la API. Por defecto `https://api.telegram.org`. |
+| `GEMINI_API_KEY` | Solo para fotos | Clave de [Google AI Studio](https://aistudio.google.com/). Sin ella, el bot avisa de que el reconocimiento por foto no está configurado; lo demás funciona igual. |
+| `GEMINI_MODEL` | No | Modelo que analiza las fotos. Por defecto `gemini-3.5-flash-lite`. |
 
-Las variables se leen desde `config/services.php`. Si usas `config:cache`, reconstruye la caché después de cambiarlas.
+Las variables se leen desde `config/services.php`. Si usas `config:cache`, reconstruye la caché después de cambiarlas. Reinicia también la cola, que las lee al arrancar.
 
 ## Puesta en marcha
 

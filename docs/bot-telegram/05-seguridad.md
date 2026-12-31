@@ -27,6 +27,15 @@ Telegram reenvía una actualización si no recibe un 200 a tiempo, y el polling 
 - El webhook usa `throttle:bot-webhook`: 120 peticiones por minuto por IP.
 - La vinculación usa `RateLimiter` con la clave `bot:vinculacion:{external_id}`: tras cinco intentos fallidos, el chat queda bloqueado durante 15 minutos. Un vínculo exitoso limpia el contador.
 
+- Las fotos usan `RateLimiter` con la clave `bot:fotos:{canal}:{external_id}`: 15 por minuto por chat.
+
+## Fotos y Gemini
+
+- Solo se analizan fotos de chats vinculados y con permiso.
+- A Google se envían la foto y el id, nombre, categoría y descripción de los productos activos. No se envían precios, costos, stock ni datos del usuario.
+- La foto no se guarda en el servidor y la petición usa `store: false`, para que no quede en el historial de la API.
+- En el plan gratuito de Gemini, Google usa el contenido para mejorar sus productos; en el de pago, no.
+
 ## Códigos de vinculación
 
 | Característica | Valor |
