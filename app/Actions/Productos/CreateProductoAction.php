@@ -4,6 +4,7 @@ namespace App\Actions\Productos;
 
 use App\Models\Categoria;
 use App\Models\Producto;
+use App\Services\Productos\CodigoBarras;
 use Illuminate\Support\Facades\DB;
 
 class CreateProductoAction
@@ -14,6 +15,7 @@ class CreateProductoAction
             $categoria = Categoria::query()->lockForUpdate()->findOrFail($data['id_categoria']);
 
             $data['codigo'] = $this->siguienteCodigo((string) $categoria->prefijo);
+            $data['codigo_barras'] = CodigoBarras::normalizar((string) ($data['codigo_barras'] ?? ''));
             $data['estado'] = $data['estado'] ?? 'activo';
 
             return Producto::create($data)->refresh();

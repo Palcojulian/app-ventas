@@ -57,7 +57,7 @@ Body:
 { "email": "juan@example.com", "password": "secret123" }
 ```
 
-- `200` → `{ success:true, token, user }`.
+- `200` → `{ success:true, message, data: { user, token } }`.
 - `401` → `{ success:false, message:"Credenciales incorrectas." }`.
 
 ## 2. Categorías — `api/v1/categorias`
@@ -110,6 +110,7 @@ Body:
 |--------|------|-------------|
 | `GET`    | `/api/v1/productos`        | Lista productos con nombre de categoría. |
 | `POST`   | `/api/v1/productos`        | Crea un producto (autogenera `codigo` si está vacío). |
+| `GET`    | `/api/v1/productos/codigo-barras/{codigo}` | Busca un producto por su código de barras. |
 | `GET`    | `/api/v1/productos/{id}`   | Obtiene un producto. |
 | `PUT`    | `/api/v1/productos/{id}`   | Actualiza. |
 | `DELETE` | `/api/v1/productos/{id}`   | Elimina. |
@@ -120,6 +121,7 @@ Body `POST`/`PUT`:
 ```json
 {
   "nombre": "Gaseosa 500ml",
+  "codigo_barras": "7702001000012",
   "descripcion": "Botella personal",
   "id_categoria": 1,
   "precio_venta": 3500,
@@ -132,6 +134,21 @@ Body `POST`/`PUT`:
 ```
 
 > Si `codigo` no se envía, `CreateProductoAction` lo genera como `{prefijo}-{####}` según el contador de productos de la categoría.
+
+`codigo_barras` es opcional y único. Admite EAN-13, EAN-8 y UPC-A, y se comprueba su dígito de control. Los UPC-A de 12 dígitos se guardan con un cero delante. Para quitarlo, envía `null`. Cada sabor o tamaño es un producto distinto, con su propio código.
+
+Respuesta de `GET /api/v1/productos/codigo-barras/{codigo}`:
+
+```json
+{
+  "codigo_barras": "7702001000029",
+  "producto": null,
+  "similares": [{ "id": 1, "nombre": "Gaseosa 500ml" }]
+}
+```
+
+- `producto` es `null` si el código no está registrado. En ese caso, `similares` trae hasta 5 productos activos que comparten los 9 primeros dígitos.
+- Un código no válido responde `422`.
 
 ## 5. Compras — `api/v1/compras`
 
@@ -149,11 +166,14 @@ Body:
 {
   "id_proveedor": 1,
   "estado": "pendiente",
+  "id_operacion": "3f0c2c1e-6d0b-4b58-9c55-0f6f2f1b7a10",
   "detalles": [
-    { "id_producto": 1, "cantidad": 50, "precio_unitario": 1800 }
+    { "id_producto": 1, "cantidad": 50, "costo_unitario": 1800 }
   ]
 }
 ```
+
+- `id_operacion` (UUID) es opcional, tanto en compras como en ventas. Si se repite, no se crea otro registro ni se mueve el stock: se devuelve el original. Sirve para reintentar cuando falla la red.
 
 ## 6. Ventas — `api/v1/ventas`
 
@@ -174,6 +194,7 @@ Body `POST`:
   "descuento": 0,
   "metodo_pago": "efectivo",
   "estado": "completado",
+  "id_operacion": "9b1d7a52-54c0-4d0e-8a63-2f6f0f4c9d11",
   "detalles": [
     { "id_producto": 1, "cantidad": 2, "precio_unitario": 3500 },
     { "id_producto": 2, "cantidad": 1, "precio_unitario": 5000 }

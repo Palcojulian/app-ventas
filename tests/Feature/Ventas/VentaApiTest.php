@@ -40,6 +40,25 @@ it('asigna el cliente por defecto cuando no se indica ninguno', function () {
     expect(User::query()->where('email', 'system@correo.com')->count())->toBe(1);
 });
 
+it('no repite la venta al reintentar la misma operación', function () {
+    Sanctum::actingAs(User::factory()->create());
+    $producto = Producto::factory()->create(['stock_actual' => 2]);
+    $datos = [
+        'estado' => 'completado',
+        'id_operacion' => fake()->uuid(),
+        'detalles' => [
+            ['id_producto' => $producto->id, 'cantidad' => 2],
+        ],
+    ];
+
+    $primera = $this->postJson('/api/v1/ventas', $datos)->assertCreated();
+    $segunda = $this->postJson('/api/v1/ventas', $datos)->assertCreated();
+
+    expect($segunda->json('id'))->toBe($primera->json('id'))
+        ->and(Venta::count())->toBe(1)
+        ->and($producto->fresh()->stock_actual)->toBe(0);
+});
+
 it('responde 422 cuando no hay stock suficiente', function () {
     Sanctum::actingAs(User::factory()->create());
 

@@ -3,31 +3,22 @@
 namespace App\Actions\Compras;
 
 use App\Models\Compra;
-use App\Models\Producto;
-use App\Services\Inventario\MovimientoInventarioService;
+use App\Services\Inventario\StockCompraService;
 use Illuminate\Support\Facades\DB;
 
 class DeleteCompraAction
 {
+    public function __construct(
+        private StockCompraService $stockCompraService
+    ) {}
+
     public function handle(int $id_compra, int $idUsuario): void
     {
         DB::transaction(function () use ($id_compra, $idUsuario) {
-            $compra = Compra::findOrFail($id_compra);
-            $movimientoInventarioService = new MovimientoInventarioService;
+            $compra = Compra::query()->lockForUpdate()->findOrFail($id_compra);
 
             if ($compra->estado === 'completado') {
-                foreach ($compra->detalleCompras as $detalle) {
-                    $producto = Producto::find($detalle->id_producto);
-                    $producto->decrement('stock_actual', $detalle->cantidad);
-
-                    $movimientoInventarioService->registrarMovimiento(
-                        $detalle->id_producto,
-                        'compra',
-                        -$detalle->cantidad,
-                        $idUsuario,
-                        'Compra #'.$compra->id.' - Eliminada'
-                    );
-                }
+                $this->stockCompraService->retirar($compra, $idUsuario, 'Compra #'.$compra->id.' - Eliminada');
             }
 
             $compra->delete();

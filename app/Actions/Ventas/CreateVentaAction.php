@@ -8,6 +8,7 @@ use App\Models\DetalleVenta;
 use App\Models\Producto;
 use App\Models\Venta;
 use App\Services\Inventario\MovimientoInventarioService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -18,7 +19,31 @@ class CreateVentaAction
         private ObtenerClientePorDefectoAction $obtenerClientePorDefecto,
     ) {}
 
+    /**
+     * Si la venta trae un id_operacion ya registrado, devuelve la original sin volver a mover el stock.
+     */
     public function handle(array $data, int $idUsuario): Venta
+    {
+        $idOperacion = $data['id_operacion'] ?? null;
+        $existente = $this->buscarOperacion($idOperacion);
+
+        if ($existente !== null) {
+            return $existente;
+        }
+
+        try {
+            return $this->crear($data, $idUsuario);
+        } catch (UniqueConstraintViolationException|StockInsuficienteException $e) {
+            return $this->buscarOperacion($idOperacion) ?? throw $e;
+        }
+    }
+
+    private function buscarOperacion(?string $idOperacion): ?Venta
+    {
+        return $idOperacion === null ? null : Venta::query()->where('id_operacion', $idOperacion)->first();
+    }
+
+    private function crear(array $data, int $idUsuario): Venta
     {
         return DB::transaction(function () use ($data, $idUsuario) {
             $estado = $data['estado'] ?? 'pendiente';
@@ -41,6 +66,7 @@ class CreateVentaAction
                 'metodo_pago' => $data['metodo_pago'] ?? null,
                 'estado' => $estado,
                 'id_usuario' => $idUsuario,
+                'id_operacion' => $data['id_operacion'] ?? null,
             ]);
 
             $venta->update([

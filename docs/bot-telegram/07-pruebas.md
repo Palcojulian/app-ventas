@@ -15,14 +15,14 @@ La suite usa `RefreshDatabase` en `tests/Feature`, por lo que cada prueba corre 
 
 | Directorio | Pruebas | Qué cubre |
 |---|---|---|
-| `tests/Feature/Ventas` | 18 | Creación de ventas pendientes y completadas, precio de catálogo, impuestos y descuento, validación de stock con productos repetidos, numeración de facturas, transiciones de estado, eliminación y respuestas de la API (201, 422, 401) |
-| `tests/Feature/Compras` | 3 | Compra pendiente, compra completada con ingreso de stock y actualización de costo, eliminación |
-| `tests/Feature/Productos` | 7 | Código generado por categoría sin repeticiones, actualización parcial, eliminación, consulta por id y 404 |
+| `tests/Feature/Ventas` | 19 | Creación de ventas pendientes y completadas, precio de catálogo, impuestos y descuento, validación de stock con productos repetidos, numeración de facturas, transiciones de estado, eliminación y respuestas de la API (201, 422, 401) y reintento sin duplicar |
+| `tests/Feature/Compras` | 5 | Compra pendiente, compra completada con ingreso de stock y actualización de costo, eliminación, movimientos de inventario y reintento sin duplicar |
+| `tests/Feature/Productos` | 15 | Código de barras (búsqueda, similares, formatos, duplicados), importación desde Excel, código generado por categoría sin repeticiones, actualización parcial, eliminación, consulta por id y 404 |
 | `tests/Feature/Categorias` | 11 | CRUD y eventos, filtro por estado, categorías base, prefijos únicos y rechazo del borrado con productos (409) |
 | `tests/Feature/Usuarios` | 13 | Gestión de usuarios y roles, permisos, contraseñas y sesiones, ausencia de registro público y comando `usuarios:crear-admin` |
 | `tests/Feature/Bot` | 54 | Vinculación, webhook y flujos del bot |
 | Ejemplos de Laravel | 2 | `ExampleTest` de feature y de unit |
-| **Total** | **110** | |
+| **Total** | **119** | |
 
 Se cuentan las pruebas definidas; las que usan datasets se ejecutan una vez por cada caso.
 

@@ -15,6 +15,7 @@ class Compra extends Model
         'id_proveedor',
         'total',
         'estado',
+        'id_operacion',
     ];
 
     public function proveedor(): BelongsTo

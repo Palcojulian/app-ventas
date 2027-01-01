@@ -21,6 +21,7 @@ class Venta extends Model
         'metodo_pago',
         'estado',
         'id_usuario',
+        'id_operacion',
     ];
 
     public function cliente(): BelongsTo

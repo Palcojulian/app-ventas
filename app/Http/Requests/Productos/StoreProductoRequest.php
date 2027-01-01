@@ -8,6 +8,8 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 
 class StoreProductoRequest extends FormRequest
 {
+    use NormalizaCodigoBarras;
+
     public function authorize(): bool
     {
         return true;
@@ -17,6 +19,7 @@ class StoreProductoRequest extends FormRequest
     {
         return [
             'codigo' => 'null|string|max:50|unique:productos,codigo',
+            'codigo_barras' => ['nullable', 'bail', $this->codigoBarrasValido(), 'unique:productos,codigo_barras'],
             'nombre' => 'required|string|max:255',
             'descripcion' => 'nullable|string',
             'id_categoria' => 'required|exists:categorias,id',
@@ -36,6 +39,7 @@ class StoreProductoRequest extends FormRequest
             'codigo.string' => 'El código debe ser una cadena de texto.',
             'codigo.max' => 'El código no puede exceder los 50 caracteres.',
             'codigo.unique' => 'El código ya está en uso.',
+            'codigo_barras.unique' => 'Ese código de barras ya pertenece a otro producto.',
             'nombre.required' => 'El nombre del producto es obligatorio.',
             'nombre.string' => 'El nombre debe ser una cadena de texto.',
             'nombre.max' => 'El nombre no puede exceder los 255 caracteres.',

@@ -187,6 +187,7 @@ erDiagram
 
 ### `productos`
 - `codigo` único, **nullable** (migración `2026_05_12_191918_make_codigo_nullable_in_productos_table.php` permite generar el código en backend).
+- `codigo_barras` único y **nullable**, de hasta 13 dígitos (migración `2026_12_30_130000_add_codigo_barras_to_productos_table.php`). No reemplaza a `codigo`.
 - Stock administrado por `stock_actual` y `stock_minimo`.
 - Relación con `categorias` (`id_categoria`).
 
@@ -203,6 +204,7 @@ erDiagram
 - Añadido `observacion` en migración posterior `2026_03_17_184108_…`.
 
 ### `ventas` y `detalle_ventas`
+- `id_operacion` único y **nullable** (UUID): evita registros duplicados al reintentar.
 - `numero_factura` único, generado por `CreateVentaAction::generarNumeroFactura()` (`FACT-00000001`).
 - Subtotal, impuestos, descuento y total se calculan al crear.
 - `estado` ∈ `pendiente` (default), `completado`, `cancelado`.
@@ -210,6 +212,7 @@ erDiagram
 - Cuando `estado = completado` se descuenta stock y se registra movimiento.
 
 ### `compras` y `detalle_compras`
+- `id_operacion` único y **nullable** (UUID): evita registros duplicados al reintentar.
 - `id_proveedor` FK a `proveedores`.
 - `detalle_compras` tiene `precio_unitario` y `subtotal` por línea.
 

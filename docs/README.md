@@ -3,6 +3,7 @@
 - [Bot de Telegram](bot-telegram/README.md): consultas y registro de ventas desde Telegram para el personal interno.
 - [Usuarios y roles](#usuarios-y-roles)
 - [Categorías y códigos de producto](#categorías-y-códigos-de-producto)
+- [App móvil](#app-móvil)
 
 ## Usuarios y roles
 
@@ -72,3 +73,19 @@ El usuario puede crear otras desde el cliente web.
 - **Código de producto:** `PREFIJO-0001`. Continúa desde el número más alto que exista con ese prefijo, también al importar desde Excel.
 - **Eliminar:** `DELETE /api/v1/categorias/{id}` responde 409 si la categoría tiene productos. En ese caso se puede desactivar.
 - **Categorías inactivas:** el cliente web no las ofrece al crear productos. La API y la importación sí las aceptan.
+
+## App móvil
+
+`app-ventas-mobile` es una app Android (Expo) para el personal con rol `admin` o `vendedor`. Solo hace dos cosas, escaneando el código de barras:
+
+- **Vender:** efectivo, completada y con el cliente por defecto, igual que el bot.
+- **Dar entrada:** registra una compra completada con proveedor, cantidad y costo.
+
+Al leer un código sin registrar, permite copiar los datos de un producto parecido, asociarlo a uno existente o crear uno nuevo con stock 0.
+
+Para probarla con Expo Go, con el celular y el PC en la misma WiFi:
+
+1. Copia `.env.example` como `.env.local` y escribe la IP de tu PC en `EXPO_PUBLIC_API_URL`.
+2. Ejecuta `npm install` y `npx expo start`, y escanea el QR desde Expo Go.
+
+`eas.json` define dos perfiles de APK: `pruebas`, que permite HTTP, y `production`, que exige HTTPS. Cada uno tiene su propia `EXPO_PUBLIC_API_URL`.

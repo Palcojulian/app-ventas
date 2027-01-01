@@ -10,6 +10,7 @@ class UpdateProductoAction
     public function handle(Producto $producto, array $data): Producto
     {
         $producto->update([
+            'codigo_barras' => array_key_exists('codigo_barras', $data) ? $data['codigo_barras'] : $producto->codigo_barras,
             'nombre' => $data['nombre'] ?? $producto->nombre,
             'descripcion' => $data['descripcion'] ?? $producto->descripcion,
             'id_categoria' => $data['id_categoria'] ?? $producto->id_categoria,

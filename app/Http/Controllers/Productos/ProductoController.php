@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Productos\ImportExcelRequest;
 use App\Http\Requests\Productos\StoreProductoRequest;
 use App\Http\Requests\Productos\UpdateProductoRequest;
+use App\Services\Productos\CodigoBarras;
 use App\Services\Productos\ProductoService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -62,6 +63,30 @@ class ProductoController extends Controller
         } catch (Throwable $e) {
             return response()->json([
                 'error' => 'Error al obtener el producto.',
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function buscarPorCodigoBarras(string $codigo): JsonResponse
+    {
+        try {
+            $normalizado = CodigoBarras::normalizar($codigo);
+
+            if ($normalizado === null) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'El código de barras no es válido.',
+                ], 422);
+            }
+
+            return response()->json([
+                'codigo_barras' => $normalizado,
+                ...$this->productoService->buscarPorCodigoBarras($normalizado),
+            ]);
+        } catch (Throwable $e) {
+            return response()->json([
+                'error' => 'Error al buscar el código de barras.',
                 'message' => $e->getMessage(),
             ], 500);
         }

@@ -18,6 +18,7 @@ class StoreCompraRequest extends FormRequest
         return [
             'id_proveedor' => 'required|exists:proveedores,id',
             'estado' => 'nullable|string|in:pendiente,completado,cancelado',
+            'id_operacion' => 'nullable|uuid',
             'detalles' => 'required|array|min:1',
             'detalles.*.id_producto' => 'required|exists:productos,id',
             'detalles.*.cantidad' => 'required|integer|min:1',
@@ -32,6 +33,7 @@ class StoreCompraRequest extends FormRequest
             'id_proveedor.exists' => 'El proveedor seleccionado no existe.',
             'estado.string' => 'El estado debe ser una cadena de texto.',
             'estado.in' => 'El estado debe ser: pendiente, completado o cancelado.',
+            'id_operacion.uuid' => 'El identificador de la operación no es válido.',
             'detalles.required' => 'Los detalles de la compra son obligatorios.',
             'detalles.array' => 'Los detalles deben ser un arreglo.',
             'detalles.min' => 'Debe incluir al menos un producto.',

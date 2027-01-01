@@ -30,9 +30,10 @@ class AuthController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Inicio de sesión exitoso.',
-                'token' => $result['token'],
-                'user' => $result['user'],
-                
+                'data' => [
+                    'user' => $result['user'],
+                    'token' => $result['token'],
+                ],
             ]);
         } catch (Throwable $e) {
             return response()->json([

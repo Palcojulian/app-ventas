@@ -15,7 +15,6 @@ Estas decisiones se tomaron con un valor por defecto para poder avanzar. Convien
 
 | Tema | Descripción |
 |---|---|
-| Movimientos de compras inconsistentes | `CreateCompraAction`, `UpdateCompraAction` y `DeleteCompraAction` registran el movimiento después de modificar el stock, por lo que `stock_anterior` y `stock_nuevo` no reflejan el cambio real. |
 | Stock sin trazabilidad | `UpdateProductoAction` permite cambiar `stock_actual` directamente, sin generar un `MovimientoInventario`. |
 | Eliminaciones físicas | No hay borrado lógico. El bot no elimina nada, pero la API sí. |
 | Autorización de la API | Solo la gestión de usuarios exige un rol (`admin`). En el resto, cualquier usuario autenticado, también con rol `cliente` o sin rol, puede operar sobre cualquier registro. |

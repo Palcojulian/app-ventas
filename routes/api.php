@@ -40,6 +40,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::prefix('productos')->group(function () {
             Route::get('/', [ProductoController::class, 'index']);
             Route::post('/', [ProductoController::class, 'store']);
+            Route::get('/codigo-barras/{codigo}', [ProductoController::class, 'buscarPorCodigoBarras']);
             Route::get('/{id}', [ProductoController::class, 'show']);
             Route::put('/{id}', [ProductoController::class, 'update']);
             Route::delete('/{id}', [ProductoController::class, 'destroy']);

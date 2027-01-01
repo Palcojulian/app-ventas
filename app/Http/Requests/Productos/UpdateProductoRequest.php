@@ -8,6 +8,8 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 
 class UpdateProductoRequest extends FormRequest
 {
+    use NormalizaCodigoBarras;
+
     public function authorize(): bool
     {
         return true;
@@ -18,6 +20,7 @@ class UpdateProductoRequest extends FormRequest
         $productoId = $this->route('id');
 
         return [
+            'codigo_barras' => ['nullable', 'bail', $this->codigoBarrasValido(), 'unique:productos,codigo_barras,'.$productoId],
             'nombre' => 'sometimes|string|max:255',
             'descripcion' => 'nullable|string',
             'id_categoria' => 'sometimes|exists:categorias,id',
@@ -36,6 +39,7 @@ class UpdateProductoRequest extends FormRequest
             'codigo.string' => 'El código debe ser una cadena de texto.',
             'codigo.max' => 'El código no puede exceder los 50 caracteres.',
             'codigo.unique' => 'El código ya está en uso.',
+            'codigo_barras.unique' => 'Ese código de barras ya pertenece a otro producto.',
             'nombre.string' => 'El nombre debe ser una cadena de texto.',
             'nombre.max' => 'El nombre no puede exceder los 255 caracteres.',
             'descripcion.string' => 'La descripción debe ser una cadena de texto.',

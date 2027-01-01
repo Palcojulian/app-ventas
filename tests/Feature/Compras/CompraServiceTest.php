@@ -67,3 +67,42 @@ it('descuenta el stock al eliminar una compra completada', function () {
     expect(Compra::count())->toBe(0)
         ->and($producto->fresh()->stock_actual)->toBe(5);
 });
+
+it('registra en los movimientos el stock anterior y el nuevo', function () {
+    $producto = Producto::factory()->create(['stock_actual' => 5]);
+    $compra = $this->service->create([
+        'id_proveedor' => $this->proveedor->id,
+        'estado' => 'completado',
+        'detalles' => [
+            ['id_producto' => $producto->id, 'cantidad' => 3, 'costo_unitario' => 2],
+        ],
+    ], $this->usuario->id);
+
+    $this->service->update($compra->id, ['estado' => 'cancelado'], $this->usuario->id);
+
+    $movimientos = MovimientoInventario::query()->orderBy('id')->get(['stock_anterior', 'stock_nuevo'])->toArray();
+
+    expect($movimientos)->toBe([
+        ['stock_anterior' => 5, 'stock_nuevo' => 8],
+        ['stock_anterior' => 8, 'stock_nuevo' => 5],
+    ])->and($producto->fresh()->stock_actual)->toBe(5);
+});
+
+it('no repite la compra al reintentar la misma operación', function () {
+    $producto = Producto::factory()->create(['stock_actual' => 5]);
+    $datos = [
+        'id_proveedor' => $this->proveedor->id,
+        'estado' => 'completado',
+        'id_operacion' => fake()->uuid(),
+        'detalles' => [
+            ['id_producto' => $producto->id, 'cantidad' => 3, 'costo_unitario' => 2],
+        ],
+    ];
+
+    $primera = $this->service->create($datos, $this->usuario->id);
+    $segunda = $this->service->create($datos, $this->usuario->id);
+
+    expect($segunda->id)->toBe($primera->id)
+        ->and(Compra::count())->toBe(1)
+        ->and($producto->fresh()->stock_actual)->toBe(8);
+});
