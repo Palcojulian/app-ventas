@@ -211,7 +211,7 @@ class RegistrarVentaFlow extends BotFlow
         return $productos->map(fn (Producto $producto): array => [[
             'text' => Str::limit($producto->codigo.' · '.$producto->nombre, 32)
                 .' — '.$this->dinero($producto->precio_venta)
-                .' (stock '.$producto->stock_actual.')',
+                .' (disponible: '.$producto->stock_actual.')',
             'callback_data' => 'rv:prod:'.$producto->id,
         ]])->all();
     }
@@ -248,7 +248,7 @@ class RegistrarVentaFlow extends BotFlow
             $contexto,
             'Producto: <b>'.e($producto->nombre)."</b>\n"
             .'Precio: '.$this->dinero($producto->precio_venta)."\n"
-            .'Stock disponible: '.$disponible."\n\n"
+            .'Cantidad disponible: '.$disponible."\n\n"
             .'¿Qué cantidad deseas agregar?'
         );
     }

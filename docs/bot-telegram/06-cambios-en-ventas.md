@@ -34,7 +34,7 @@ Ambas usan `StockVentaService`, que bloquea los productos y registra el movimien
 `app/Exceptions/StockInsuficienteException.php` guarda el producto, la cantidad solicitada y la disponible. El mensaje es:
 
 ```
-Stock insuficiente para "Gaseosa 1.5L": se solicitan 5 y hay 1 disponibles.
+Cantidad disponible insuficiente para "Gaseosa 1.5L": se solicitan 5 y hay 1.
 ```
 
 - `bootstrap/app.php` la convierte en respuesta JSON 422 para las rutas `api/*`:
@@ -42,7 +42,7 @@ Stock insuficiente para "Gaseosa 1.5L": se solicitan 5 y hay 1 disponibles.
   ```json
   {
     "success": false,
-    "message": "Stock insuficiente para \"Gaseosa 1.5L\": se solicitan 5 y hay 1 disponibles.",
+    "message": "Cantidad disponible insuficiente para \"Gaseosa 1.5L\": se solicitan 5 y hay 1.",
     "error": "stock_insuficiente"
   }
   ```

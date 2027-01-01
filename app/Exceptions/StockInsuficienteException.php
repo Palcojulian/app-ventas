@@ -11,6 +11,6 @@ class StockInsuficienteException extends RuntimeException
         public readonly int $solicitado,
         public readonly int $disponible,
     ) {
-        parent::__construct("Stock insuficiente para \"{$producto}\": se solicitan {$solicitado} y hay {$disponible} disponibles.");
+        parent::__construct("Cantidad disponible insuficiente para \"{$producto}\": se solicitan {$solicitado} y hay {$disponible}.");
     }
 }

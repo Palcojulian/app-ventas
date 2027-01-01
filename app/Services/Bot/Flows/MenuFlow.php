@@ -14,7 +14,9 @@ class MenuFlow extends BotFlow
     {
         return [
             [
-                ['text' => '📦 Consultar stock', 'callback_data' => 'menu:stock'],
+                ['text' => '📦 Consultar cantidad disponible', 'callback_data' => 'menu:stock'],
+            ],
+            [
                 ['text' => '🧾 Ventas', 'callback_data' => 'menu:ventas'],
             ],
             [
@@ -50,7 +52,7 @@ class MenuFlow extends BotFlow
         $this->responder(
             $contexto,
             'Hola, <b>'.e($contexto->usuario->name)."</b>. ¿Qué deseas hacer?\n\n"
-                .'También puedes escribir directamente el nombre o código de un producto para ver su stock, o enviar una foto del producto para venderlo.',
+                .'También puedes escribir directamente el nombre o código de un producto para ver su cantidad disponible, o enviar una foto del producto para venderlo.',
             self::teclado()
         );
     }

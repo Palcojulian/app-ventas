@@ -56,7 +56,7 @@ El bot identifica el producto de una foto con Gemini, comparándola con los nomb
 
 | Botón | Callback | Acción |
 |---|---|---|
-| 📦 Consultar stock | `menu:stock` | Inicia la búsqueda de productos |
+| 📦 Consultar cantidad disponible | `menu:stock` | Inicia la búsqueda de productos |
 | 🧾 Ventas | `menu:ventas` | Muestra la primera página de ventas |
 | 🛒 Registrar venta | `menu:venta` | Inicia el registro de venta |
 | ❓ Ayuda | `menu:ayuda` | Muestra los comandos |
@@ -67,8 +67,8 @@ Cualquier otro callback `menu:` (por ejemplo `menu:volver`) cierra la sesión y 
 
 1. `menu:stock` abre el paso de búsqueda: "Escribe el nombre o código del producto."
 2. El usuario escribe al menos dos caracteres. La búsqueda devuelve hasta diez productos activos, ordenados por nombre.
-3. Cada resultado es un botón `stock:p:{id}` con el texto `{codigo} · {nombre} — ${precio} (stock {n})`.
-4. Al pulsar un resultado, el bot muestra el detalle: nombre, código, categoría, precio de venta, stock con unidad de medida y stock mínimo. El costo solo aparece para el rol `admin`.
+3. Cada resultado es un botón `stock:p:{id}` con el texto `{codigo} · {nombre} — ${precio} (disponible: {n})`. Los precios se muestran en pesos colombianos: `$1.500,00`.
+4. Al pulsar un resultado, el bot muestra el detalle: nombre, código, categoría, precio de venta, cantidad disponible con unidad de medida y cantidad mínima. El costo solo aparece para el rol `admin`.
 5. El detalle ofrece "🔍 Buscar otro" (`stock:nueva`) y "🏠 Menú" (`menu:volver`).
 
 Si no hay productos activos registrados, el bot lo avisa al pulsar el botón y no inicia la búsqueda. El registro de venta hace lo mismo.

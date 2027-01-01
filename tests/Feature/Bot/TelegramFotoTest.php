@@ -105,7 +105,7 @@ it('muestra el stock del producto de la foto durante una consulta', function () 
     procesarActualizacion(actualizarCallback('menu:stock'));
     procesarActualizacion(actualizarFoto());
 
-    expect(collect(mensajesEnviados())->last())->toContain('Stock: 7');
+    expect(collect(mensajesEnviados())->last())->toContain('Cantidad disponible: 7');
 });
 
 it('permite escribir el producto cuando la foto no sirve', function (array $simulacion, string $esperado) {

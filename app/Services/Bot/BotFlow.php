@@ -72,6 +72,6 @@ abstract class BotFlow
 
     protected function dinero(float|int|string $valor): string
     {
-        return '$'.number_format((float) $valor, 2, '.', ',');
+        return '$'.number_format((float) $valor, 2, ',', '.');
     }
 }

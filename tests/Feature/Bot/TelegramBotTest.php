@@ -144,8 +144,8 @@ it('consulta el stock de un producto', function () {
     $mensajes = implode("\n", mensajesEnviados());
 
     expect($mensajes)->toContain('Gaseosa Test')
-        ->toContain('Precio de venta: $30.00')
-        ->toContain('Stock: 7')
+        ->toContain('Precio de venta: $30,00')
+        ->toContain('Cantidad disponible: 7')
         ->not->toContain('Costo:');
 });
 
@@ -155,7 +155,7 @@ it('muestra el costo solo a los administradores', function () {
 
     procesarActualizacion(actualizarCallback('stock:p:'.$producto->id, 2002));
 
-    expect(implode("\n", mensajesEnviados()))->toContain('Costo: $12.50');
+    expect(implode("\n", mensajesEnviados()))->toContain('Costo: $12,50');
 });
 
 it('lista las ventas recientes y muestra el detalle', function () {
@@ -189,7 +189,7 @@ it('lista las ventas recientes y muestra el detalle', function () {
 
     expect($mensajes)->toContain('Zulema Test')
         ->toContain('2 × Gaseosa Test')
-        ->toContain('Total: <b>$60.00</b>');
+        ->toContain('Total: <b>$60,00</b>');
 });
 
 it('registra una venta con el precio de catálogo', function () {
@@ -313,7 +313,7 @@ it('rechaza la venta si el stock se agota antes de confirmar', function () {
     expect(Venta::count())->toBe(0)
         ->and($producto->fresh()->stock_actual)->toBe(1)
         ->and(SesionBot::query()->sole()->paso)->toBe('producto')
-        ->and(implode("\n", mensajesEnviados()))->toContain('Stock insuficiente');
+        ->and(implode("\n", mensajesEnviados()))->toContain('Cantidad disponible insuficiente');
 });
 
 it('no permite agregar más unidades que las disponibles', function () {
@@ -390,7 +390,7 @@ it('muestra directamente el producto cuando el texto coincide con uno solo', fun
 
     procesarActualizacion(actualizarMensaje('gaseosa', $this->externalId));
 
-    expect(implode("\n", mensajesEnviados()))->toContain('Stock: 7')
+    expect(implode("\n", mensajesEnviados()))->toContain('Cantidad disponible: 7')
         ->and(SesionBot::count())->toBe(0);
 });
 
@@ -451,7 +451,7 @@ it('abre cada función con su comando', function (string $comando, string $esper
 
     expect(collect(mensajesEnviados())->last())->toContain($esperado);
 })->with([
-    ['/stock', 'Consultar stock'],
+    ['/stock', 'Consultar cantidad disponible'],
     ['/venta', 'Registrar venta'],
     ['/ventas', 'No hay ventas para mostrar'],
 ]);

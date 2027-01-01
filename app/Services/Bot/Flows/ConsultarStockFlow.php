@@ -48,7 +48,7 @@ class ConsultarStockFlow extends BotFlow
 
         $this->responder(
             $contexto,
-            "📦 <b>Consultar stock</b>\n\nEscribe el <b>nombre o código</b> del producto, o envía una foto.\n\nUsa /cancelar para salir."
+            "📦 <b>Consultar cantidad disponible</b>\n\nEscribe el <b>nombre o código</b> del producto, o envía una foto.\n\nUsa /cancelar para salir."
         );
     }
 
@@ -120,7 +120,7 @@ class ConsultarStockFlow extends BotFlow
         $teclado = $productos->map(fn (Producto $producto): array => [[
             'text' => Str::limit($producto->codigo.' · '.$producto->nombre, 32)
                 .' — '.$this->dinero($producto->precio_venta)
-                .' (stock '.$producto->stock_actual.')',
+                .' (disponible: '.$producto->stock_actual.')',
             'callback_data' => 'stock:p:'.$producto->id,
         ]])->all();
 
@@ -200,8 +200,8 @@ class ConsultarStockFlow extends BotFlow
             'Código: '.e((string) $producto->codigo),
             'Categoría: '.e((string) $producto->categoria),
             'Precio de venta: '.$this->dinero($producto->precio_venta),
-            'Stock: '.$producto->stock_actual.($producto->unidad_medida === null ? '' : ' '.e($producto->unidad_medida)),
-            'Stock mínimo: '.$producto->stock_minimo,
+            'Cantidad disponible: '.$producto->stock_actual.($producto->unidad_medida === null ? '' : ' '.e($producto->unidad_medida)),
+            'Cantidad mínima: '.$producto->stock_minimo,
         ];
 
         if (Gate::forUser($contexto->usuario)->allows('bot.ver-costos')) {

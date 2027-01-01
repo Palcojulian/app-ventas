@@ -78,10 +78,12 @@ El usuario puede crear otras desde el cliente web.
 
 `app-ventas-mobile` es una app Android (Expo) para el personal con rol `admin` o `vendedor`. Solo hace dos cosas, escaneando el código de barras:
 
-- **Vender:** efectivo, completada y con el cliente por defecto, igual que el bot.
+- **Vender:** efectivo, completada y con el cliente por defecto, igual que el bot. En el resumen se puede escribir con cuánto paga el cliente para calcular el cambio; ese valor no se guarda.
 - **Dar entrada:** registra una compra completada con proveedor, cantidad y costo.
 
-Al leer un código sin registrar, permite copiar los datos de un producto parecido, asociarlo a uno existente o crear uno nuevo con stock 0.
+La pantalla inicial muestra el nombre, el correo y el rol de quien inició sesión.
+
+Al leer un código sin registrar, permite copiar los datos de un producto parecido, asociarlo a uno existente o crear uno nuevo con stock 0. Durante una venta se muestra un aviso sin perder el carrito: se puede seguir agregando productos, o registrar el nuevo, darle entrada y agregarlo a la venta.
 
 Para probarla con Expo Go, con el celular y el PC en la misma WiFi:
 

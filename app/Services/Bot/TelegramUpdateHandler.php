@@ -357,7 +357,7 @@ class TelegramUpdateHandler
             ->implode("\n");
 
         return "❓ <b>Ayuda</b>\n\n{$comandos}\n\n"
-            .'También puedes escribir directamente el nombre o código de un producto para ver su stock, o enviar una foto del producto para venderlo. '
+            .'También puedes escribir directamente el nombre o código de un producto para ver su cantidad disponible, o enviar una foto del producto para venderlo. '
             .'Las ventas se registran con los precios de catálogo.';
     }
 }

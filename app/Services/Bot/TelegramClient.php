@@ -12,7 +12,7 @@ class TelegramClient
     /** @var array<string, string> Comandos que Telegram muestra en el botón de menú del chat. */
     public const COMANDOS = [
         'menu' => 'Ver el menú principal',
-        'stock' => 'Consultar el stock de un producto',
+        'stock' => 'Consultar la cantidad disponible de un producto',
         'venta' => 'Registrar una venta',
         'ventas' => 'Ver las ventas recientes',
         'cancelar' => 'Cancelar la operación en curso',
